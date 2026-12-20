@@ -1,0 +1,410 @@
+# Design & Workflow Document: *Paperfold* (Working Title)
+**A Handcrafted, Pop-Up Greeting Card Mood Management & Self-Centering Android App (100% Offline)**
+
+---
+
+## 1. Product Vision & Core Principles
+
+**Concept:** A quiet, private digital keepsake box filled with handcrafted greeting cards. Instead of feeling like a clinical therapy spreadsheet or a noisy wellness app, every coping exercise behaves like a tactile piece of stationery—complete with paper grain, deckled edges, wax seals, folded pop-ups, pull-tabs, and pressed flowers.
+
+**Core Design Principles:**
+1. **100% Offline & Private by Design:** No cloud, no accounts, no analytics, and **no `INTERNET` permission** in the Android manifest. Her thoughts stay strictly on her phone.
+2. **Low-Friction When Overwhelmed:** When emotions spike, complex UIs make things worse. The highest-intensity tool (Emotional Regulation) must be reachable in **one tap**.
+3. **Warm, Never Patronizing:** Tone mirrors a handwritten note from someone who cares. Never dismissive, never forcing fake positivity—anchored in *realistic thinking* and gentle self-compassion.
+4. **Physical Authenticity:** Digital widgets are disguised as stationery—sliders are ribbon beads, tags are kraft paper slips, progress indicators are ink stamps, and transitions behave like folded cardstock.
+5. **Accessible & Readable:** Script/handwritten fonts are reserved *only* for decorative headings and short quotes; all reading and journaling text uses clean, high-contrast serif/sans typography.
+
+---
+
+## 2. Aesthetic & Craft Design System ("The Paper Studio")
+
+### 2.1 Color Palette (Tinted Paper Stocks, Not Digital White)
+| Role | Light Mode ("Daylight Desk") | Evening Mode ("Lamplight Desk") | Usage |
+| :--- | :--- | :--- | :--- |
+| Desk Surface | Warm Linen `#EAE1D5` | Espresso Walnut `#241F1C` | App background behind cards |
+| Primary Cardstock | Cotton Ivory `#FAF6F0` | Cream Parchment `#352F2B` | Main writing surfaces |
+| Secondary Cardstock | Deckle Sand `#F0E6D8` | Warm Taupe `#423A34` | Envelopes, nested pockets |
+| Ink Primary | Charcoal Ink `#36312E` | Soft Cream `#EFE8DE` | Body text, drawn borders |
+| Accent — Calm (Ex 1) | Sage Leaf `#9EB3A2` | Muted Moss `#6E8573` | Gatefold Thought-Check card |
+| Accent — Clarity (Ex 2) | Dusty Slate `#8FA4B5` | Dusk Blue `#64798A` | Accordion Thought Record |
+| Accent — Energy (Ex 3) | Warm Terracotta `#D49A84` | Clay `#A8715D` | Pocket Activity Deck |
+| Accent — SOS (Ex 4) | Dusty Rose `#CFA3A6` | Deep Mauve `#94696C` | Pop-Up Regulation Card |
+| Foil & Hardware | Antique Brass `#C2A265` | Brushed Gold `#D0B174` | Wax seals, eyelets, shimmer |
+
+### 2.2 Typography (Bundled Offline TTF/OTF)
+* **Card Cover Titles & Short Love Notes:** *Cormorant Garamond* (elegant serif) or *Reenie Beanie* / *Caveat* (handwritten accent).
+* **Prompts & Journaling Body:** *Lora* (warm literary serif) or *Nunito* / *Plus Jakarta Sans* (soft, clean readability for small screens and low-light moments).
+* **UI Stamps & Metadata (dates, 8/10 scores):** Small-caps monospace or clean sans (*Space Mono* / *DM Sans*) styled like rubber ink stamps.
+
+### 2.3 Handcrafted Surface & Texture Language
+* **Paper Grain Overlay:** Subtle seamless tileable PNG/shader noise at 4–6% opacity layered over all cardstock surfaces.
+* **Deckled / Die-Cut Edges:** Custom vector `Path` clippers for scalloped postage stamps, notched pocket slits, and subtly torn paper strips.
+* **Depth & Shadows:** Layered soft shadows driven by tilt angle and hinge rotation—card layers closer to the viewer cast softer, wider shadows; flat glued pieces cast tight 1–2 dp contact shadows.
+* **Hardware Details:** Vector wax seals (which "crack" open gently on tap), stitched dashed seams, washi-tape corners holding slips in place, and twine strings wrapping closed envelopes.
+
+### 2.4 Motion, Pop-Up Physics & Sensory Feedback
+* **Fold Kinematics:** Hinged 3D rotations (`rotationX` / `rotationY` with `cameraDistance`) anchored at `TransformOrigin` creases (left spine, center crease, horizontal V-fold).
+* **Gyroscope Foil Parallax:** Subtle accelerometer/gyroscope input shifts the specular highlight on antique brass/gold foil stamping and adds tiny 2–4 dp depth parallax between pop-up layers as she tilts her phone.
+* **Haptics:** Soft Android `HapticFeedbackConstants` ticks when sliding ribbon beads, clicking a brass clasp, tearing a perforated slip, or pausing at each inhale/exhale peak.
+* **Optional Audio (Muted by Default):** Tiny local `.ogg` micro-sounds—soft paper fold rustle, envelope slide, faint ceramic chime at the end of a breath cycle. Respects Android silent/ringer mode automatically.
+
+---
+
+## 3. Information Architecture & App Structure
+
+```text
+                        [ Optional PIN / Biometric Lock ]
+                                        │
+                                        ▼
+                      ┌───────────────────────────────────┐
+                      │      HOME: THE KEEPSAKE DESK      │
+                      │  • "Right now, I feel..." triage  │
+                      │  • Featured Envelope / 4 Cards    │
+                      │  • Pinned SOS Ribbon (top corner) │
+                      └────┬──────┬──────┬──────┬─────────┘
+                           │      │      │      │
+       ┌───────────────────┘      │      │      └───────────────────┐
+       ▼                          ▼      ▼                          ▼
+[Ex 1: Gatefold]       [Ex 2: Accordion]  [Ex 3: Pocket Deck]  [Ex 4: Pop-Up SOS]
+ Automatic Thoughts     Thought Record     Behavioural          Emotional
+ Check                  (Full Booklet)     Activation Tickets   Regulation + Phrase
+       │                          │               │                 │
+       └──────────────┬───────────┴───────────────┴─────────────────┘
+                      ▼
+       [ Memory Box / Saved Envelopes ]     [ Desk Drawer / Settings ]
+        • Dated wax-sealed past cards        • Custom activity tickets
+        • Gentle mood-shift visual trail     • Custom calm phrases
+        • Search/filter by card type         • Optional cycle/PMS toggle
+        • Local offline backup/export        • Theme, audio, haptics, lock
+                                             • Secret "Pocket Notes" (from you)
+```
+
+### Key Home Screen Layout ("The Keepsake Desk")
+* **Top Strip:** Gentle greeting by time of day (e.g., *"Good evening"*), plus a small **always-visible Dusty Rose bookmark ribbon** peeking from the top-right corner labeled *"Need a moment?"* → opens Exercise 4 immediately.
+* **Center Stage (Carousel / Fan of 4 Handcrafted Envelopes):** Tactile overlapping card envelopes she can flick through, each displaying a unique craft silhouette, stamp seal, and one-line plain-English subtitle:
+  1. **Pause & Check** *(Gatefold Card — Exercise 1)*
+  2. **Unfold the Thought** *(Accordion Booklet — Exercise 2)*
+  3. **Small Gentle Steps** *(Ticket Pocket — Exercise 3)*
+  4. **Take a Breather** *(Pop-Up Card — Exercise 4)*
+* **Bottom Bar (Minimal 3-Item Ribbon Tabs):** `Desk` | `Memory Box` | `Settings / Drawer`
+* **Optional "How Are You?" Triage Chip:** A single soft paper tag: *"Not sure which card?"* → opens a 3-choice card fan:
+  * *"My head is spiraling / assuming"* → opens Exercise 1
+  * *"I want to write it all out"* → opens Exercise 2
+  * *"I feel low energy / withdrawn"* → opens Exercise 3
+  * *"I'm overwhelmed / irritated right now"* → opens Exercise 4
+
+---
+
+## 4. Detailed Card Designs & Exercise Workflows
+
+Every card implements the exact content and psychology of the four provided exercises.
+
+---
+
+### Card 1 — Exercise 1: Identify Automatic Thoughts
+**Card Archetype:** **The Gatefold Reveal Card with Pull-Tab**
+*Visual metaphor:* Two outer sage-leaf flaps close inward over the card, representing a rushing automatic conclusion hiding the fuller picture. Pulling the card open unfolds both flaps to reveal layered realistic perspective underneath.
+
+```text
+  [ Closed ]           [ Opening Flaps ]         [ Pull-Tab Reveal ]
+ ┌────┬────┐         ┌─╲             ╱─┐       ┌───────────────────────┐
+ │    │ ◉  │  ───►   │  ╲  Thought  ╱  │  ──►  │  Alternative Thought  │
+ │    │    │  tap    │   │  Card   │   │  pull │  ◀═══[ Brass Tab ]    │
+ └────┴────┘  seal   └─╱             ╲─┘  tab  └───────────────────────┘
+```
+
+#### Step-by-Step Workflow
+1. **Cover (Closed Gatefold):** Wax seal breaks with a subtle crack animation; left and right flaps swing outward using 3D `rotationY` hinges.
+2. **Card Interior — 4 Gentle Prompts (one-at-a-time flip slips or scrollable lined sheet):**
+   * *Prompt 1:* "What exactly happened?" (Free text, facts only)
+   * *Prompt 2:* "What am I thinking right now?" (Free text)
+   * *Prompt 3:* "Am I assuming something without evidence?" (Tactile paper toggle stamps: `Yes` / `Maybe` / `Unsure` + optional note)
+   * *Prompt 4:* "Is this thought necessarily true?" (Stamp choice + optional note)
+3. **Interactive Pop-Up Moment — "Try an Example" Fold-Out Flap:** A tiny pinned corner note flips up displaying the built-in example so she sees how it works without feeling judged:
+   * *Situation:* Partner hasn't replied to a message.
+   * *Automatic thought:* "They don't care about me."
+   * *Alternative thought:* "They might be busy. I don't have enough information yet."
+4. **Pull-Tab Reveal — Alternative Thought:** She drags a small **brass paper tab** to slide out a clean ivory card strip and writes a realistic alternative thought.
+5. **Footer Keepsake Stamp:** Soft embossed stamp reminding her: *"The objective isn't forced positivity. It's realistic thinking."*
+6. **Close & Save:** Option to **"Go Deeper (Move to Thought Record)"** — auto-carries her Situation and Automatic Thought straight into Card 2—or **Tuck into Memory Box** (flaps fold shut, stamped with today's date).
+
+---
+
+### Card 2 — Exercise 2: The Thought Record
+**Card Archetype:** **The Stitched Accordion Booklet Card (Concertina Fold)**
+*Visual metaphor:* A zig-zag folded 6-panel miniature book tied with cotton twine. Each fold lets her step cleanly through one part of the thought record without facing a daunting 8-field form.
+
+```text
+  ┌─────┐     ┌─────┐     ┌─────┐     ┌─────┐     ┌─────┐     ┌─────┐
+  │  1  │╲   ╱│  2  │╲   ╱│  3  │╲   ╱│  4  │╲   ╱│  5  │╲   ╱│  6  │
+  │Sit. │ ╲ ╱ │Emo. │ ╲ ╱ │Auto │ ╲ ╱ │Evid.│ ╲ ╱ │Bal. │ ╲ ╱ │Shift│
+  └─────┘  V  └─────┘  V  └─────┘  V  └─────┘  V  └─────┘  V  └─────┘
+              (8/10)             (Pop-up Scale!)               (4/10)
+```
+
+#### Step-by-Step Workflow (Exact 8 Fields Mapped to 6 Accordion Panels)
+* **Panel 1 — Situation:** Short ruled lined card. Built-in collapsible example hint: *"Partner disagreed with me"*.
+* **Panel 2 — Emotion & Intensity:**
+  * Emotion selector styled as ink-stamped paper tags (`Anger`, `Sadness`, `Anxious`, `Hurt`, `Overwhelmed`, `Frustrated`, `+ Custom tag`).
+  * **Intensity (1–10):** A silk ribbon slider with a brass bead. As she drags from `1` to `10`, a subtle **watercolor wash** behind the card deepens in hue and saturation. *(Example: Anger — `8/10`)*
+* **Panel 3 — Automatic Thought:** Tear-edge quote slip. *(Example: "They never understand me")*
+* **Panel 4 — Evidence Pop-Up Balance Scale (Two-Column Split Fold):**
+  * **Interactive Paper Balance Beam:** A tiny die-cut paper seesaw sits at the top of the panel!
+  * Left side (Kraft note): **Evidence for** *(Example: "We disagreed today")*
+  * Right side (Sage note): **Evidence against** *(Example: "They usually listen to me")*
+  * As she adds short bullet slips to each side, the paper balance scale tilts and settles gently based on the weight/count of entries (giving a playful, calming visual realization that one moment doesn't outweigh a whole history).
+* **Panel 5 — Balanced Thought:** Wide ivory cardstock panel placed directly beneath mini previews of both evidence slips so she can easily synthesize them. *(Example: "We disagree sometimes, but that doesn't mean they don't understand me")*
+* **Panel 6 — New Intensity & Ribbon Shift Animation:**
+  * Second silk ribbon slider for **New Intensity (1–10)**. *(Example: `4/10`)*
+  * **Visual Payoff:** The app renders a "Before → After" folded ribbon graphic showing the watercolor tint softening (e.g., `8/10 → 4/10`), accompanied by a gentle stamped message (*"Intensity softened by 4 points"*—or neutral *"Thank you for checking in with yourself"* if unchanged/higher, never making her feel she failed!).
+* **Save & Archive:** The accordion folds back up along its V-creases, wraps in twine, and slips into the Memory Box. Includes a toggle to view saved records as either unfolded accordion cards or a clean tabular sheet matching the original table layout.
+
+---
+
+### Card 3 — Exercise 3: Behavioural Activation
+**Card Archetype:** **The Die-Cut Envelope Pocket with Pull-Out Activity Tickets**
+*Visual metaphor:* A stitched kraft-paper pocket card stuffed with illustrated vintage admission tickets/coupons. Designed for low-motivation days when deciding *what* to do feels exhausting.
+
+```text
+           ┌─────────┐  ┌─────────┐  ┌─────────┐
+           │ Walk 15 │  │  Music  │  │ Small   │
+           │  mins   │  │         │  │  Task   │
+     ┌─────┴─────────┴──┴─────────┴──┴─────────┴─────┐
+     │  ╲                                         ╱  │
+     │   ╲___________  [ Stitched Pocket ] ______╱   │
+     │       (Tap a ticket to slide it out)          │
+     │           + Draw one for me                   │
+     └───────────────────────────────────────────────┘
+```
+
+#### Core Copy & Tone
+* Framing header (gentle, non-labeling): *"On low-energy days, waiting to feel ready can keep us stuck. One tiny step is enough."*
+* Optional subtle toggle in Settings (`Show PMS context label`): When enabled, gently surfaces the full context during logged low-energy/PMS days: *"During PMS, reduced motivation and pulling back are common. Let's pick one gentle step to break the cycle."*
+
+#### Pre-Loaded Handcrafted Tickets (Exact 5 from Exercise 3)
+1. **Take a 15-minute walk** *(with optional gentle 15:00 pocket-watch timer)*
+2. **Listen to enjoyable music** *(with tiny spinning vinyl/paper-wheel illustration)*
+3. **Meet a friend** *(with tea-cup/coffee illustration)*
+4. **Do something creative** *(with brush/sketchbook illustration)*
+5. **Complete one small achievable task** *(opens an optional micro-slip to write just one tiny task—e.g., "fold 3 shirts", "drink water")*
+* **Plus `+ Write Custom Ticket`:** Allows her (or you, before gifting the app!) to add personalized favorites like *"Make masala chai"*, *"Sit on the balcony for 10 mins"*, or *"Water the plants"*.
+
+#### Step-by-Step Workflow
+1. **Browse or "Surprise Me":** She flicks tickets poking out of the envelope or taps **"Pick one for me"**, triggering a shuffle-and-draw pop-out card animation.
+2. **Before You Start (Optional 1-Tap Mood):** Quick stamp (`Low` / `Meh` / `Okay`). No required typing!
+3. **Focus Ticket View:** The chosen ticket expands center-screen with a tiny perforated stub: *"Whenever you're ready, no rush."* Optional gentle timer (especially useful for the 15-minute walk).
+4. **Perforation Tear & Foil Sticker Payoff:** When done, she drags along the dotted line to **tear the stub** (with a crisp haptic tick + subtle paper tear sound). A little **pressed-flower stamp** or gold foil sticker pops onto her *"Gentle Days"* keepsake mat!
+5. **Gentle Reflection (Optional):** *"How did that feel?"* (1-tap stamp: `Lighter` / `Same` / `Glad I tried`). Never uses guilt-inducing "streak broken" counters!
+
+---
+
+### Card 4 — Exercise 4: Emotional Regulation (SOS Card)
+**Card Archetype:** **The Center-Fold 3D Pop-Up Lotus / Pleated Fan Card**
+*Visual metaphor:* Opening the card pops up a layered paper origami lotus / expanding accordion paper lung right along the center spine, physically guiding her breath so she doesn't have to read walls of text while distressed.
+
+```text
+           ╭────────╮
+       ╭───╯  ╭──╮  ╰───╮      ◄── Layered 3D paper lotus / fan
+     ──┤      │  │      ├──        expands & contracts smoothly
+       ╰───╮  ╰──╯  ╭───╯          with slow breathing rhythm
+           ╰────────╯
+    ────────────────────────
+    (1) Pause  (2) Breathe  (3) Name  (4) Hold Decisions  (5) Return
+    ┌──────────────────────────────────────────────────────────────┐
+    │  [ Show This Slip ]  "I'm feeling unusually overwhelmed..."  │
+    └──────────────────────────────────────────────────────────────┘
+```
+
+#### Step-by-Step Workflow (Exact 5 Steps Mapped to Pop-Up Stages)
+*Triggered either from the Desk or the pinned "Need a moment?" corner ribbon (loads in < 300ms).*
+
+1. **Step 1 — Stop the Conversation Temporarily:**
+   * A calm crimson/rose stop-seal gently folds open.
+   * **Quick-Use "Useful Sentence" Pull-Out Card** pinned cleanly at the bottom of the screen at all times during this flow:
+     > *"I'm feeling unusually overwhelmed right now. I need some time before discussing this."*
+   * **Two 1-Tap Actions on the slip:**
+     * `Copy Text` (copies straight to clipboard so she can paste in WhatsApp/SMS in 1 second)
+     * `Show Card Full-Screen` (rotates/enlarges into a serene full-screen handwritten note she can literally hand over or tilt toward someone without having to speak out loud!)
+   * *(Plus option in Settings to customize or add alternate calming sentences.)*
+2. **Step 2 — Take Slow, Comfortable Breaths:**
+   * **Pop-Up Origami Breathing Guide:** Default gentle cadence (e.g., 4s in, 2s pause, 6s out — adjustable so "comfortable" truly stays comfortable, never breathless!).
+   * The layered paper petals/fan expand upward in 3D as she inhales and fold softly downward as she exhales. Optional eyes-closed haptic pulses (`1 gentle buzz` = inhale, `2 soft taps` = exhale).
+   * Quick skip button if she prefers moving straight ahead.
+3. **Step 3 — Identify the Emotion Without Judging It:**
+   * Tactile paper stamps float gently into a quiet circle: `Irritated`, `Angry`, `Overwhelmed`, `Hurt`, `Overstimulated`, `Drained`, `Not sure yet`.
+   * Gentle non-judgmental affirmation unfolds beneath: *"It makes sense to feel this way right now. Notice it like weather passing."*
+4. **Step 4 — Avoid Making Major Decisions While Distressed:**
+   * A little **brass-clasp envelope ("Hold for Later")** snaps visually closed. Optional mini-note: *"Want to park a racing thought or urge to decide something right now?"* She can tuck a note inside it, sealed until tomorrow or when calm—preventing impulsive texts or big decisions while flooded.
+5. **Step 5 — Return to the Conversation When Calmer:**
+   * Gentle closing check: *"Do you feel steady enough to return?"*
+     * `I need 10 more minutes` (optional silent local reminder notification—zero push clutter)
+     * `Write it out first` (bridges seamlessly to Card 1 or Card 2)
+     * `I feel calmer now` (folds the pop-up lotus gently shut and stamps a completion petal into the Memory Box)
+
+---
+
+### Bonus Personal Feature: "Secret Pocket Notes" (Gifting Touch)
+Because you are building this specifically for your girlfriend, add a tiny hidden **brass-locked ribbon pocket** inside the Keepsake Desk where you can bundle **pre-written offline greeting cards** inside the app's local assets (e.g., *"Open when you miss me"*, *"Open on a tough PMS day"*, *"Open when we just disagreed"*, *"Things I admire about you"*).
+* Each opens as a mini handcrafted pop-up card (tiny paper hearts, falling confetti/petals, handwritten note, or an embedded photo from her favorite memory).
+* Completely private, offline, and uneditable by mistake—purely a heartfelt gift layer.
+
+---
+
+## 5. Memory Box (Archive & Gentle Reflection)
+
+* **Visual Layout:** A wooden index box / stacked grid of miniature sealed envelopes showing the wax seal color (matching the exercise), date stamp, and emotion tag.
+* **Filtering:** Simple paper file tabs across the top: `All` | `Thought Checks` | `Records` | `Steps` | `Breath`.
+* **Gentle Insight Strip (Zero Pressure):** A simple watercolor card at the top showing:
+  * How often intensity softened on Thought Records (e.g., *"Average shift: -3.2 points"*)
+  * A small **Pressed Flower Garden** collecting flowers/stickers earned from completed Behavioural Activation tickets—purely visual, never resetting to zero.
+* **Re-Opening:** Tapping any envelope replays a speedy fold-open animation so she can revisit how she worked through past storms (and remind herself of her own resilience).
+* **Privacy Control:** Swipe-to-shred option (delightful little paper-strip shred animation to permanently delete an entry from SQLite if she just wanted to vent and let it go!).
+
+---
+
+## 6. Offline Technical Architecture (Android)
+
+### 6.1 Recommended Tech Stack
+| Layer | Technology | Why It Fits Best |
+| :--- | :--- | :--- |
+| Language & UI | **Kotlin + Jetpack Compose** | Best-in-class native 3D `graphicsLayer` transforms, silky 60/120 Hz spring animations, tiny APK size, zero WebView lag. |
+| Pop-Up Vector Animations | **Compose Canvas + `graphicsLayer`** (plus **Lottie / Rive** local assets) | Crisp scaling at any resolution; complex paper folds handled natively with `rotationX`/`rotationY` + `cameraDistance`; decorative floral/confetti flourishes via local Lottie JSON. |
+| Subtle Shaders (Optional) | **AGSL `RuntimeShader`** (Android 13+, graceful fallback) | Real-time gold foil metallic glint and soft paper texture lighting tied to phone tilt. |
+| Local Database | **Room (SQLite)** | Reliable structured local storage with zero cloud dependency; works smoothly with Flows/Coroutines. |
+| Local Encryption (Optional) | **SQLCipher + Android Keystore** | Protects personal journal reflections at rest if desired. |
+| Preferences | **Jetpack DataStore** | Lightweight offline settings (theme, audio, haptics, cycle toggle, breathing cadence). |
+| Device Lock | **Android `BiometricPrompt`** | Offline fingerprint/face/PIN unlock screen on app open. |
+| Sensors | **Android `SensorManager`** (Rotation Vector / Accelerometer) | Drives subtle gyroscope foil shimmer and parallax depth; automatically paused when app is backgrounded to save battery. |
+| Audio & Haptics | **`SoundPool` + `HapticFeedbackConstants`** | Low-latency local `.ogg` paper rustle sounds (< 50 KB each) and subtle tactile clicks. |
+| Backup & Export | **Storage Access Framework (SAF)** | Offline export/import of a single encrypted `.keepsake` (JSON/ZIP) file to local storage so she never loses memories when changing phones. |
+| Permissions Audit | **Zero `INTERNET` permission** | Explicitly verify in `AndroidManifest.xml` — only optional `USE_BIOMETRIC`, `VIBRATE`, and optional `POST_NOTIFICATIONS` (for local "check back in 10 min" reminders). |
+
+*(Alternative note: **Flutter** is also viable if you prefer Dart and cross-platform future-proofing, though Kotlin + Jetpack Compose gives tighter native haptics, `BiometricPrompt`, AGSL shaders, and smaller offline APKs on Android.)*
+
+### 6.2 Core Pop-Up Card Engineering Blueprint
+How to achieve realistic 3D greeting cards natively in Jetpack Compose:
+1. **Perspective Setup:** Set `cameraDistance = 12f * density` inside `Modifier.graphicsLayer` so folds foreshorten naturally without distorting aggressively.
+2. **Hinge Anchors:**
+   * Gatefold Left Flap: `transformOrigin = TransformOrigin(0f, 0.5f)`, animate `rotationY` from `0f` → `-165f`.
+   * Gatefold Right Flap: `transformOrigin = TransformOrigin(1f, 0.5f)`, animate `rotationY` from `0f` → `165f`.
+   * Accordion Panel: Alternate `rotationY` signs (`+angle`, `-angle`) using a shared progress value `0f..1f` derived from horizontal pager offset or spring state.
+   * Front/Back Faces: Swap rendered composable content cleanly at `90°` (`abs(rotationY) > 90f`) and mirror horizontally (`scaleX = -1f`) so backside text/textures never appear reversed.
+3. **Center-Fold Pop-Up Elements:** Position origami/floral layers on the center seam with `rotationX` coupled to the card-open angle (`openProgress`). As the card opens from `0°` → `180°`, the paper element stands upright from flat `0°` → `90°` relative to the backing page, creating a genuine pop-up illusion!
+4. **Reduced Motion Accessibility:** Honor `Settings.Global.ANIMATOR_DURATION_SCALE` (and an in-app *"Gentle Motion"* toggle) to swap 3D flips for calm cross-fades if preferred.
+
+### 6.3 Local Data Schema (Room Entities)
+
+```kotlin
+// Exercise 1: Automatic Thought Checks
+@Entity(tableName = "thought_checks")
+data class ThoughtCheckEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val createdAt: Long,
+    val situation: String,
+    val automaticThought: String,
+    val assumingWithoutEvidence: String, // "Yes" | "Maybe" | "Unsure" | "No"
+    val assumptionNote: String?,
+    val necessarilyTrue: String,
+    val necessarilyTrueNote: String?,
+    val alternativeThought: String
+)
+
+// Exercise 2: Full Thought Records
+@Entity(tableName = "thought_records")
+data class ThoughtRecordEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val createdAt: Long,
+    val situation: String,
+    val emotion: String,
+    val initialIntensity: Int,          // 1..10
+    val automaticThought: String,
+    val evidenceForJson: String,        // JSON array of short bullet slips
+    val evidenceAgainstJson: String,    // JSON array of short bullet slips
+    val balancedThought: String,
+    val newIntensity: Int,              // 1..10
+    val isExample: Boolean = false
+)
+
+// Exercise 3: Behavioural Activation Tickets & History
+@Entity(tableName = "activity_tickets")
+data class ActivityTicketEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    val iconKey: String,
+    val suggestedMinutes: Int?,
+    val isCustom: Boolean,
+    val isBuiltIn: Boolean,
+    val colorToken: String
+)
+
+@Entity(tableName = "activity_completions")
+data class ActivityCompletionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val ticketId: Long,
+    val completedAt: Long,
+    val specificTaskNote: String?,      // Used for "Complete one small achievable task"
+    val moodBefore: String?,            // "Low" | "Meh" | "Okay"
+    val moodAfter: String?,             // "Lighter" | "Same" | "Glad I tried"
+    val flowerStickerKey: String
+)
+
+// Exercise 4: Emotional Regulation Sessions & "Hold for Later" Vault
+@Entity(tableName = "regulation_sessions")
+data class RegulationSessionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val createdAt: Long,
+    val emotionTag: String?,
+    val breathCyclesCompleted: Int,
+    val phraseUsed: String?,
+    val parkedDecisionNote: String?,    // Optional sealed note for Step 4
+    val parkedUntilAt: Long?,
+    val outcome: String                 // "Calmer" | "NeededMoreTime" | "MovedToRecord"
+)
+
+// Custom Phrase Slips & Secret Gift Pocket Notes
+@Entity(tableName = "keepsake_notes")
+data class KeepsakeNoteEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val category: String,               // "CALM_PHRASE" | "SECRET_LOVE_NOTE"
+    val triggerTitle: String,           // e.g. "Open on a tough day"
+    val body: String,
+    val cardStyle: String,
+    val isUnlocked: Boolean = false
+)
+```
+
+---
+
+## 7. Phased Build & Delivery Roadmap
+
+### Phase 1 — Core Offline MVP (Foundation & All 4 Flows)
+* Set up Kotlin + Compose + Room + DataStore + zero-internet manifest.
+* Implement Desk home screen, Memory Box, Settings, and PIN/biometric lock.
+* Build complete functional workflows for Exercises 1–4 with all built-in examples and exact prompts.
+* Add local offline backup/export via SAF.
+
+### Phase 2 — Handcrafted Visuals & Pop-Up Craft Pass
+* Layer paper grain overlays, deckled-edge clippers, wax seals, ribbon sliders, and bundled fonts.
+* Build 3D hinge mechanics: Gatefold (Ex 1), Accordion + Paper Balance Scale (Ex 2), Pocket Tickets + Perforated Tear (Ex 3), Center-Fold Pop-Up Breathing Lotus (Ex 4).
+* Add swipe-to-shred deletion animation and Full-Screen "Show This Slip" card in Ex 4.
+
+### Phase 3 — Sensory Polish & Personal Gifting Layer
+* Add subtle gyroscope foil shimmer, soft haptics, and optional muted-by-default paper/chime `.ogg` sound pool.
+* Build the Evening "Lamplight" dark mode theme.
+* Add the **Secret Pocket Notes** section loaded with custom handmade notes written by you, plus custom activity tickets tailored to things she genuinely loves.
+* Test thoroughly on her exact phone model (screen aspect ratio, font scaling, battery impact, dark mode, silent mode, accessibility/reduced motion).
+
+### Phase 4 — Private Delivery
+* Sign a release APK (`app-release.apk`) and sideload directly onto her phone (no Play Store account needed!).
+* Optional cute touch: print a tiny physical matching greeting card with a short note welcoming her to her private offline keepsake app.
+
+---
+
+## 8. Key UX Guardrails & Checklist
+- [ ] Does opening the app during a heated moment let her reach breathing + the calming sentence in **≤ 1 tap**?
+- [ ] Are **zero network permissions** present in the compiled APK?
+- [ ] Are built-in examples (partner message / disagreement) helpful as *collapsible hints* rather than forced assumptions?
+- [ ] Does the app **never guilt-trip** her for skipped days, unchanged mood intensity, or low energy?
+- [ ] Can she **delete/shred** any personal entry completely with no trace left on disk?
+- [ ] Are all paper textures crisp, contrast-checked (WCAG AA readability), and smooth at 60 fps even on mid-range Android hardware?
+- [ ] Is the optional PMS context respectful, opt-in, and customizable?

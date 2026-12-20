@@ -1,0 +1,106 @@
+package com.example.ui.motion
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.SoundPool
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import com.example.R
+
+/**
+ * Lightweight, 100% offline SoundPool wrapper for handcrafted stationery foley
+ * and soft breathing chimes. Releases native resources cleanly in onDispose.
+ */
+class PaperSoundPlayer internal constructor(
+    private val soundPool: SoundPool?,
+    private val enabled: Boolean,
+    private val paperFoldId: Int = 0,
+    private val waxCrackId: Int = 0,
+    private val paperTearId: Int = 0,
+    private val brassClaspId: Int = 0,
+    private val softTickId: Int = 0,
+    private val breathInId: Int = 0,
+    private val breathOutId: Int = 0,
+    private val loadedIds: MutableSet<Int> = mutableSetOf()
+) {
+    private fun play(sampleId: Int, volume: Float, rate: Float = 1f) {
+        if (!enabled || sampleId == 0 || soundPool == null) return
+        if (sampleId !in loadedIds) return
+        val v = volume.coerceIn(0f, 1f)
+        soundPool.play(sampleId, v, v, 1, 0, rate)
+    }
+
+    fun playPaperFold(volume: Float = 0.72f) = play(paperFoldId, volume)
+    fun playWaxCrack(volume: Float = 0.65f) = play(waxCrackId, volume)
+    fun playPaperTear(volume: Float = 0.68f) = play(paperTearId, volume)
+    fun playBrassClasp(volume: Float = 0.60f) = play(brassClaspId, volume)
+    fun playSoftTick(volume: Float = 0.42f) = play(softTickId, volume)
+    fun playBreathIn(volume: Float = 0.46f) = play(breathInId, volume)
+    fun playBreathOut(volume: Float = 0.44f) = play(breathOutId, volume)
+
+    internal fun release() {
+        soundPool?.release()
+    }
+
+    companion object {
+        val NoOp = PaperSoundPlayer(soundPool = null, enabled = false)
+
+        internal fun create(context: Context, enabled: Boolean): PaperSoundPlayer {
+            val attrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            val pool = SoundPool.Builder()
+                .setMaxStreams(4)
+                .setAudioAttributes(attrs)
+                .build()
+            val loaded = mutableSetOf<Int>()
+            pool.setOnLoadCompleteListener { _, sampleId, status ->
+                if (status == 0) loaded.add(sampleId)
+            }
+            return PaperSoundPlayer(
+                soundPool = pool,
+                enabled = enabled,
+                paperFoldId = pool.load(context, R.raw.paper_fold, 1),
+                waxCrackId = pool.load(context, R.raw.wax_crack, 1),
+                paperTearId = pool.load(context, R.raw.paper_tear, 1),
+                brassClaspId = pool.load(context, R.raw.brass_clasp, 1),
+                softTickId = pool.load(context, R.raw.soft_tick, 1),
+                breathInId = pool.load(context, R.raw.breath_chime_in, 1),
+                breathOutId = pool.load(context, R.raw.breath_chime_out, 1),
+                loadedIds = loaded
+            )
+        }
+    }
+}
+
+val LocalPaperSoundPlayer = compositionLocalOf { PaperSoundPlayer.NoOp }
+
+/**
+ * Provides a single lifecycle-safe [PaperSoundPlayer] across the entire Compose tree,
+ * honoring the user's offline Sound Effects toggle.
+ */
+@Composable
+fun ProvidePaperSound(
+    enabled: Boolean,
+    content: @Composable () -> Unit
+) {
+    val context = LocalContext.current
+    val player = remember(context, enabled) {
+        if (enabled) PaperSoundPlayer.create(context.applicationContext, enabled = true)
+        else PaperSoundPlayer.NoOp
+    }
+
+    DisposableEffect(player) {
+        onDispose { player.release() }
+    }
+
+    CompositionLocalProvider(
+        LocalPaperSoundPlayer provides player,
+        content = content
+    )
+}

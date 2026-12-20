@@ -1,0 +1,6 @@
+{
+  "name": "Paperfold",
+  "description": "A quiet, 100% offline handcrafted greeting card keepsake box for gentle mood management, thought records, behavioural activation, and emotional regulation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
