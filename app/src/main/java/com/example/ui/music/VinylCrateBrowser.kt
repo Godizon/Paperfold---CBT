@@ -43,6 +43,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Surface
@@ -432,37 +433,51 @@ fun VinylCrateBrowser(
                                 if (dragging) {
                                     totalY += delta.y
                                     tracker.addPosition(change.uptimeMillis, change.position)
-                                    dragOffsetY.snapTo((dragOffsetY.value + delta.y).coerceIn(-flipThresholdPx * 1.4f, flipThresholdPx * 1.4f))
+                                    val nextY = (dragOffsetY.value + delta.y).coerceIn(-flipThresholdPx * 1.4f, flipThresholdPx * 1.4f)
+                                    scope.launch { dragOffsetY.snapTo(nextY) }
                                     change.consume()
                                 }
                             } while (event.changes.any { it.pressed })
                             if (dragging) {
                                 val velocity = tracker.calculateVelocity().y
                                 val currentDrag = dragOffsetY.value
-                                when {
-                                    isPulledOut && currentDrag < -flipThresholdPx * 0.45f -> {
-                                        dragOffsetY.snapTo(0f)
-                                        frontItem?.let { PaperHaptics.claspClick(view, hapticsEnabled); isPulledOut = false; onSpinItem(it) }
+                                scope.launch {
+                                    when {
+                                        isPulledOut && currentDrag < -flipThresholdPx * 0.45f -> {
+                                            dragOffsetY.snapTo(0f)
+                                            frontItem?.let {
+                                                PaperHaptics.claspClick(view, hapticsEnabled)
+                                                isPulledOut = false
+                                                onSpinItem(it)
+                                            }
+                                        }
+                                        isPulledOut && currentDrag > flipThresholdPx * 0.45f -> {
+                                            dragOffsetY.animateTo(0f, spring(dampingRatio = 0.78f, stiffness = 420f))
+                                            PaperHaptics.softTick(view, hapticsEnabled)
+                                            isPulledOut = false
+                                        }
+                                        !isPulledOut && (currentDrag > with(density) { 90.dp.toPx() } || velocity > 700f || currentDrag > flipThresholdPx) -> {
+                                            if (!reducedMotion) dragOffsetY.animateTo(flipThresholdPx * 1.12f, tween(105))
+                                            dragOffsetY.snapTo(0f)
+                                            PaperHaptics.softTick(view, hapticsEnabled)
+                                            frontIndex = (frontIndex + 1) % sleeves.size
+                                        }
+                                        !isPulledOut && currentDrag < -flipThresholdPx && frontIndex > 0 -> {
+                                            dragOffsetY.snapTo(0f)
+                                            PaperHaptics.softTick(view, hapticsEnabled)
+                                            frontIndex--
+                                        }
+                                        !isPulledOut && currentDrag < -flipThresholdPx -> {
+                                            dragOffsetY.snapTo(0f)
+                                            PaperHaptics.claspClick(view, hapticsEnabled)
+                                            isPulledOut = true
+                                        }
+                                        else -> dragOffsetY.animateTo(0f, spring(dampingRatio = 0.78f, stiffness = 420f))
                                     }
-                                    isPulledOut && currentDrag > flipThresholdPx * 0.45f -> {
-                                        dragOffsetY.animateTo(0f, spring(dampingRatio = 0.78f, stiffness = 420f))
-                                        PaperHaptics.softTick(view, hapticsEnabled); isPulledOut = false
-                                    }
-                                    !isPulledOut && (currentDrag > with(density) { 90.dp.toPx() } || velocity > 700f || currentDrag > flipThresholdPx) -> {
-                                        if (!reducedMotion) dragOffsetY.animateTo(flipThresholdPx * 1.12f, tween(105))
-                                        dragOffsetY.snapTo(0f)
-                                        PaperHaptics.softTick(view, hapticsEnabled)
-                                        frontIndex = (frontIndex + 1) % sleeves.size
-                                    }
-                                    !isPulledOut && currentDrag < -flipThresholdPx && frontIndex > 0 -> {
-                                        dragOffsetY.snapTo(0f); PaperHaptics.softTick(view, hapticsEnabled); frontIndex--
-                                    }
-                                    !isPulledOut && currentDrag < -flipThresholdPx -> {
-                                        dragOffsetY.snapTo(0f); PaperHaptics.claspClick(view, hapticsEnabled); isPulledOut = true
-                                    }
-                                    else -> dragOffsetY.animateTo(0f, spring(dampingRatio = 0.78f, stiffness = 420f))
                                 }
-                            } else dragOffsetY.snapTo(0f)
+                            } else {
+                                scope.launch { dragOffsetY.snapTo(0f) }
+                            }
                         }
                     },
                 contentAlignment = Alignment.BottomCenter
@@ -705,6 +720,7 @@ fun VinylCrateBrowser(
 }
 
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CrateIndexSheet(
     title: String,

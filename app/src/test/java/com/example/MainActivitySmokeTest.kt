@@ -757,4 +757,15 @@ class MainActivitySmokeTest {
             db.close()
         }
     }
+
+    @Test
+    fun `ambient tracks with raw resource names exist in app resources`() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val playable = com.example.data.music.AmbientTrack.entries.filter { it.rawResName != null }
+        assertEquals(3, playable.size)
+        for (track in playable) {
+            val resId = context.resources.getIdentifier(track.rawResName, "raw", context.packageName)
+            assertTrue("Raw resource for ${track.name} (${track.rawResName}) must exist", resId != 0)
+        }
+    }
 }
