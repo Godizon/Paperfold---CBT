@@ -90,6 +90,7 @@ import com.example.ui.craft.BotanicalKind
 import com.example.ui.craft.PressedBotanical
 import com.example.ui.craft.paperElevationShadow
 import com.example.ui.motion.LocalReducedMotion
+import com.example.ui.motion.LocalPaperSoundPlayer
 import com.example.ui.motion.PaperHaptics
 import com.example.ui.motion.PaperMotionSpecs
 import com.example.ui.motion.rememberCameraDistancePx
@@ -198,6 +199,7 @@ fun VinylCrateBrowser(
     val colors = PaperStudio.colors
     val typo = PaperStudio.typography
     val view = LocalView.current
+    val sound = LocalPaperSoundPlayer.current
     val density = LocalDensity.current
     val reducedMotion = LocalReducedMotion.current
     val cameraDistancePx = rememberCameraDistancePx()
@@ -274,7 +276,8 @@ fun VinylCrateBrowser(
                     Modifier.pointerInput(Unit) {
                         detectTapGestures(
                             onTap = {
-                                PaperHaptics.softTick(view, hapticsEnabled)
+                                PaperHaptics.paperSelect(view, hapticsEnabled)
+                                sound.playRecordSeat()
                                 isPulledOut = false
                             }
                         )
@@ -318,15 +321,10 @@ fun VinylCrateBrowser(
                         )
                         .clickable {
                             if (div != activeDivider) {
+                                PaperHaptics.paperSelect(view, hapticsEnabled)
+                                sound.playPageTurn()
                                 isPulledOut = false
                                 onSelectDivider(div)
-                                scope.launch {
-                                    PaperHaptics.softTick(view, hapticsEnabled)
-                                    if (!reducedMotion) {
-                                        delay(55L)
-                                        PaperHaptics.softTick(view, hapticsEnabled)
-                                    }
-                                }
                             }
                         }
                         .padding(horizontal = 11.dp)
@@ -361,7 +359,8 @@ fun VinylCrateBrowser(
                     val selected = crateState.selectedMoodStampId == stamp.id
                     Surface(
                         onClick = {
-                            PaperHaptics.claspClick(view, hapticsEnabled)
+                            PaperHaptics.paperSelect(view, hapticsEnabled)
+                            sound.playSelection()
                             isPulledOut = false
                             frontIndex = 0
                             onSelectMoodStamp(stamp)
