@@ -39,27 +39,63 @@ class PaperSoundPlayer internal constructor(
         runCatching { pool.play(sampleId, v, v, 1, 0, rate) }
     }
 
-    // Core foley palette. Keep these short and deliberately quiet so they feel like
-    // paper, wood and brass in the room rather than conventional game UI sounds.
-    fun playPaperFold(volume: Float = 0.62f, rate: Float = 0.96f) = play(paperFoldId, volume, rate)
-    fun playWaxCrack(volume: Float = 0.52f) = play(waxCrackId, volume, 0.92f)
-    fun playPaperTear(volume: Float = 0.48f) = play(paperTearId, volume, 0.94f)
-    fun playBrassClasp(volume: Float = 0.48f, rate: Float = 0.90f) = play(brassClaspId, volume, rate)
-    fun playSoftTick(volume: Float = 0.30f) = play(softTickId, volume, 0.96f)
-    fun playBreathIn(volume: Float = 0.40f) = play(breathInId, volume, 0.92f)
-    fun playBreathOut(volume: Float = 0.38f) = play(breathOutId, volume, 0.90f)
+    // Raw material samples. Each keeps its own transient and texture; small rate
+    // variation prevents repeated actions from sounding like a rigid UI soundboard.
+    private fun varied(base: Float, spread: Float = 0.035f) =
+        (base + kotlin.random.Random.nextFloat() * spread * 2f - spread).coerceIn(0.78f, 1.12f)
 
-    // Semantic cues let screens choose a tactile material without duplicating audio logic.
-    fun playPageTurn() = playPaperFold(volume = 0.44f)
-    fun playPaperSlide() = playPaperTear(volume = 0.34f)
-    fun playDrawerOpen() = playPaperFold(volume = 0.54f, rate = 0.88f)
-    fun playDrawerClose() = playPaperFold(volume = 0.40f, rate = 0.82f)
-    fun playRecordSeat() = playWaxCrack(volume = 0.40f)
-    fun playRecordLift() = playPaperSlide()
-    fun playRecordDrop() = playBrassClasp(volume = 0.38f)
-    fun playSelection() = playSoftTick(volume = 0.24f)
-    fun playConfirm() = playBrassClasp(volume = 0.46f)
-    fun playGentleButton() = playSoftTick(volume = 0.28f)
+    fun playPaperFold(volume: Float = 0.62f, rate: Float = 0.96f) = play(paperFoldId, volume, varied(rate))
+    fun playWaxCrack(volume: Float = 0.52f) = play(waxCrackId, volume, varied(0.92f))
+    fun playPaperTear(volume: Float = 0.48f) = play(paperTearId, volume, varied(0.94f))
+    fun playBrassClasp(volume: Float = 0.48f, rate: Float = 0.90f) = play(brassClaspId, volume, varied(rate, 0.02f))
+    fun playSoftTick(volume: Float = 0.30f) = play(softTickId, volume, varied(0.96f, 0.025f))
+    fun playBreathIn(volume: Float = 0.40f) = play(breathInId, volume, varied(0.92f, 0.015f))
+    fun playBreathOut(volume: Float = 0.38f) = play(breathOutId, volume, varied(0.90f, 0.015f))
+
+    // Semantic foley is layered from the actual material recordings, not one generic
+    // click. The quieter secondary transient gives each object a recognisable finish.
+    fun playPageTurn() {
+        play(paperFoldId, 0.42f, varied(0.94f))
+        play(softTickId, 0.10f, varied(0.88f))
+    }
+
+    fun playPaperSlide() {
+        play(paperTearId, 0.30f, varied(0.90f))
+    }
+
+    fun playDrawerOpen() {
+        play(paperFoldId, 0.34f, varied(0.84f))
+        play(brassClaspId, 0.20f, varied(0.82f))
+    }
+
+    fun playDrawerClose() {
+        play(brassClaspId, 0.28f, varied(0.86f))
+        play(paperFoldId, 0.18f, varied(0.78f))
+    }
+
+    fun playRecordSeat() {
+        play(waxCrackId, 0.34f, varied(0.88f))
+        play(softTickId, 0.12f, varied(0.82f))
+    }
+
+    fun playRecordLift() {
+        play(paperTearId, 0.24f, varied(0.98f))
+        play(brassClaspId, 0.12f, varied(1.02f))
+    }
+
+    fun playRecordDrop() {
+        play(brassClaspId, 0.32f, varied(0.90f))
+        play(waxCrackId, 0.12f, varied(0.84f))
+    }
+
+    fun playSelection() = playSoftTick(volume = 0.20f)
+
+    fun playConfirm() {
+        play(brassClaspId, 0.34f, varied(0.94f))
+        play(waxCrackId, 0.12f, varied(0.88f))
+    }
+
+    fun playGentleButton() = playSoftTick(volume = 0.16f)
 
     internal fun release() {
         if (released.compareAndSet(false, true)) {
