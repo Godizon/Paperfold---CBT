@@ -965,7 +965,21 @@ fun TurntableScreen(
                                     style = typo.stampMono.copy(fontSize = 8.sp, letterSpacing = 1.sp),
                                     color = colors.antiqueBrass
                                 )
-                                Text("♧", style = typo.cardCover.copy(fontSize = 23.sp), color = colors.antiqueBrass)
+                                Text(
+                                    if (savedLyric.isNotBlank()) "▣" else "♧",
+                                    style = typo.cardCover.copy(fontSize = 23.sp),
+                                    color = colors.antiqueBrass,
+                                    modifier = Modifier.clickable {
+                                        val line = lyricsState?.lines?.getOrNull(currentLineIndex)?.text.orEmpty()
+                                        if (line.isNotBlank()) {
+                                            savedLyric = line
+                                            onToast("Lyric saved")
+                                            PaperHaptics.claspClick(view, settings.hapticsEnabled)
+                                        } else {
+                                            onToast("No current lyric to save")
+                                        }
+                                    }
+                                )
                             }
                         }
                     }
