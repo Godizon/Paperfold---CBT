@@ -23,6 +23,9 @@ class SpotifyWebApi(
     private val redirectUriProvider: () -> String = { SpotifyConfig.redirectUri },
     private val httpClient: OkHttpClient = defaultClient()
 ) {
+    /** Shared OkHttp client for companion metadata services such as LRCLIB. */
+    fun sharedHttpClient(): OkHttpClient = httpClient
+
     suspend fun exchangeAuthorizationCode(code: String, codeVerifier: String): Result<SpotifyTokenBundle> =
         withContext(Dispatchers.IO) {
             val clientId = clientIdProvider()
