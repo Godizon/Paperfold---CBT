@@ -116,6 +116,8 @@ import com.example.data.music.PlaylistItemsResult
 import com.example.data.music.RecordSleeveTarget
 import com.example.data.music.RepeatMode
 import com.example.data.music.SpotifySearchResults
+import com.example.ui.craft.BotanicalKind
+import com.example.ui.craft.PressedBotanical
 import com.example.ui.craft.RubberInkStamp
 import com.example.ui.craft.paperElevationShadow
 import com.example.ui.craft.paperFiberGrain
@@ -677,6 +679,7 @@ fun TurntableScreen(
                         .padding(horizontal = 20.dp, vertical = 12.dp)
                         .navigationBarsPadding()
                         .verticalScroll(scrollState)
+                        .padding(bottom = 36.dp)
                         .testTag("full_turntable_mode"),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -1539,29 +1542,41 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 }
 
 
-private data class TornPaperShape(val roughness: Float = 5f) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: androidx.compose.ui.unit.Density): Outline {
+private data class TornPaperShape(val roughness: Float = 7f) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: androidx.compose.ui.unit.Density
+    ): Outline {
         val path = Path()
-        val step = (size.width / 120f).coerceAtLeast(3f)
-        path.moveTo(0f, roughness)
+        val step = 5.2f
+        fun irregular(index: Int, amplitude: Float, phase: Float): Float {
+            val wave = kotlin.math.sin(index * 1.71f + phase) * 0.58f +
+                kotlin.math.sin(index * 0.63f + phase * 1.7f) * 0.28f +
+                kotlin.math.sin(index * 2.83f + phase * 0.4f) * 0.14f
+            return (wave * amplitude).coerceIn(-amplitude, amplitude)
+        }
+        var i = 0
+        path.moveTo(0f, roughness + irregular(i++, roughness * 0.45f, 0f))
         var x = 0f
-        var y = 0f
-        var n = 0
         while (x < size.width) {
             x = (x + step).coerceAtMost(size.width)
-            path.lineTo(x, if (n++ % 2 == 0) 0f else roughness * 0.42f)
+            path.lineTo(x, irregular(i++, roughness, 0.4f))
         }
+        var y = 0f
         while (y < size.height) {
             y = (y + step).coerceAtMost(size.height)
-            path.lineTo(if (n++ % 2 == 0) size.width else size.width - roughness * 0.42f, y)
+            path.lineTo(size.width + irregular(i++, roughness, 1.7f), y)
         }
+        x = size.width
         while (x > 0f) {
             x = (x - step).coerceAtLeast(0f)
-            path.lineTo(x, if (n++ % 2 == 0) size.height else size.height - roughness * 0.42f)
+            path.lineTo(x, size.height + irregular(i++, roughness, 2.6f))
         }
+        y = size.height
         while (y > 0f) {
             y = (y - step).coerceAtLeast(0f)
-            path.lineTo(if (n++ % 2 == 0) 0f else roughness * 0.42f, y)
+            path.lineTo(irregular(i++, roughness, 3.4f), y)
         }
         path.close()
         return Outline.Generic(path)
@@ -1571,27 +1586,14 @@ private data class TornPaperShape(val roughness: Float = 5f) : Shape {
 
 @Composable
 private fun PressedFlowerSprig(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val stem = Color(0xFF8B805C)
-        val center = Offset(size.width * 0.48f, size.height * 0.43f)
-        drawLine(stem, Offset(size.width * 0.40f, size.height), Offset(size.width * 0.48f, size.height * 0.43f), strokeWidth = 1.8.dp.toPx())
-        drawLine(stem, Offset(size.width * 0.43f, size.height * 0.72f), Offset(size.width * 0.20f, size.height * 0.56f), strokeWidth = 1.3.dp.toPx())
-        drawLine(stem, Offset(size.width * 0.44f, size.height * 0.63f), Offset(size.width * 0.78f, size.height * 0.50f), strokeWidth = 1.3.dp.toPx())
-        drawOval(Color(0xFF9CA083), topLeft = Offset(size.width * 0.08f, size.height * 0.50f), size = androidx.compose.ui.geometry.Size(size.width * 0.30f, size.height * 0.10f))
-        drawOval(Color(0xFF9CA083), topLeft = Offset(size.width * 0.55f, size.height * 0.46f), size = androidx.compose.ui.geometry.Size(size.width * 0.30f, size.height * 0.09f))
-        val petal = Color(0xFFE7C99F)
-        val rx = size.width * 0.105f
-        val ry = size.height * 0.045f
-        for (i in 0 until 6) {
-            val angle = i * (Math.PI / 3.0)
-            val x = center.x + kotlin.math.cos(angle).toFloat() * size.width * 0.13f
-            val y = center.y + kotlin.math.sin(angle).toFloat() * size.height * 0.075f
-            drawOval(petal, topLeft = Offset(x - rx, y - ry), size = androidx.compose.ui.geometry.Size(rx * 2f, ry * 2f))
-        }
-        drawCircle(Color(0xFF9B7041), radius = size.width * 0.055f, center = center)
+    Box(modifier, contentAlignment = Alignment.Center) {
+        PressedBotanical(
+            kind = BotanicalKind.Chamomile,
+            size = 82.dp,
+            tint = Color(0xFF9A855B)
+        )
     }
 }
-
 
 
 @Composable
@@ -1599,29 +1601,65 @@ private fun SleeveLandscape(modifier: Modifier = Modifier) {
     Canvas(modifier = modifier) {
         drawRect(
             brush = Brush.verticalGradient(
-                listOf(Color(0xFF765C65), Color(0xFFA77A7D), Color(0xFFD1A0A0))
+                0f to Color(0xFF8D7077),
+                0.48f to Color(0xFFB58B8B),
+                1f to Color(0xFFD9B1A0)
             )
         )
-        val dark = Color(0xFF35272A)
-        val baseY = size.height * 0.91f
-        drawLine(dark, Offset(size.width * 0.28f, baseY), Offset(size.width * 0.43f, size.height * 0.42f), 2.2.dp.toPx())
-        drawLine(dark, Offset(size.width * 0.43f, size.height * 0.64f), Offset(size.width * 0.61f, size.height * 0.34f), 1.6.dp.toPx())
-        drawLine(dark, Offset(size.width * 0.49f, size.height * 0.56f), Offset(size.width * 0.34f, size.height * 0.39f), 1.2.dp.toPx())
-        drawLine(dark, Offset(size.width * 0.57f, size.height * 0.47f), Offset(size.width * 0.77f, size.height * 0.30f), 1.4.dp.toPx())
-        drawLine(dark, Offset(size.width * 0.72f, baseY), Offset(size.width * 0.78f, size.height * 0.47f), 1.8.dp.toPx())
-        drawLine(dark, Offset(size.width * 0.78f, size.height * 0.60f), Offset(size.width * 0.92f, size.height * 0.45f), 1.1.dp.toPx())
-        drawLine(dark, Offset(size.width * 0.78f, size.height * 0.64f), Offset(size.width * 0.66f, size.height * 0.48f), 1.1.dp.toPx())
-        for (i in 0 until 55) {
-            val x = size.width * (0.52f + (i % 11) * 0.043f)
-            val y = size.height * (0.39f + ((i * 17) % 43) / 100f)
-            drawCircle(dark.copy(alpha = 0.78f), radius = (1.0f + (i % 3) * 0.55f).dp.toPx(), center = Offset(x, y))
+        // Soft dusk glow and a small crescent moon.
+        drawCircle(
+            color = Color(0xFFF2DCC0).copy(alpha = 0.9f),
+            radius = size.minDimension * 0.027f,
+            center = Offset(size.width * 0.58f, size.height * 0.25f)
+        )
+        drawCircle(
+            color = Color(0xFF9B7A80),
+            radius = size.minDimension * 0.026f,
+            center = Offset(size.width * 0.595f, size.height * 0.235f)
+        )
+        val branch = Color(0xFF34282B)
+        val base = size.height * 1.03f
+        val tree = Path().apply {
+            moveTo(size.width * 0.12f, base)
+            cubicTo(size.width * 0.22f, size.height * 0.70f, size.width * 0.40f, size.height * 0.45f, size.width * 0.54f, size.height * 0.22f)
+            moveTo(size.width * 0.38f, size.height * 0.63f)
+            cubicTo(size.width * 0.52f, size.height * 0.55f, size.width * 0.73f, size.height * 0.43f, size.width * 1.04f, size.height * 0.31f)
+            moveTo(size.width * 0.52f, size.height * 0.43f)
+            cubicTo(size.width * 0.47f, size.height * 0.31f, size.width * 0.44f, size.height * 0.22f, size.width * 0.40f, size.height * 0.10f)
+            moveTo(size.width * 0.70f, size.height * 0.47f)
+            cubicTo(size.width * 0.77f, size.height * 0.35f, size.width * 0.86f, size.height * 0.23f, size.width * 0.91f, size.height * 0.10f)
+        }
+        drawPath(tree, branch, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.35.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+        val twigs = listOf(
+            Triple(0.30f,0.53f,0.19f), Triple(0.35f,0.47f,0.43f),
+            Triple(0.47f,0.51f,0.59f), Triple(0.57f,0.45f,0.72f),
+            Triple(0.66f,0.46f,0.89f), Triple(0.78f,0.39f,0.98f),
+            Triple(0.43f,0.32f,0.28f), Triple(0.47f,0.25f,0.34f),
+            Triple(0.80f,0.30f,0.75f), Triple(0.88f,0.22f,0.96f)
+        )
+        twigs.forEachIndexed { index, twig ->
+            val sx = size.width * twig.first
+            val sy = size.height * twig.second
+            val ex = size.width * twig.third
+            val ey = size.height * (twig.second - (0.08f + (index % 3) * 0.025f))
+            drawLine(branch, Offset(sx, sy), Offset(ex, ey), 0.85.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            // Tiny natural seed heads, varied in size and spacing rather than a dotted grid.
+            repeat(3 + index % 3) { leaf ->
+                val f = (leaf + 1f) / (4f + index % 3)
+                val px = sx + (ex - sx) * f
+                val py = sy + (ey - sy) * f
+                drawOval(
+                    color = branch.copy(alpha = 0.82f),
+                    topLeft = Offset(px - 1.1.dp.toPx(), py - (1.8f + leaf % 2) * 0.6f.dp.toPx()),
+                    size = androidx.compose.ui.geometry.Size(2.2.dp.toPx(), 3.4.dp.toPx())
+                )
+            }
         }
         drawRect(
             brush = Brush.verticalGradient(
                 0f to Color.Transparent,
-                1f to Color(0xFF30242A).copy(alpha = 0.26f),
-                startY = size.height * 0.70f,
-                endY = size.height
+                0.65f to Color.Transparent,
+                1f to Color(0xFF4B3438).copy(alpha = 0.20f)
             )
         )
     }
