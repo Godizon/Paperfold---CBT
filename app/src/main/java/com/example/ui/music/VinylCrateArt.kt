@@ -3,6 +3,7 @@ package com.example.ui.music
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -122,6 +123,8 @@ internal fun WoodenCrateBackWell(
 @Composable
 internal fun WoodenCrateFrontLip(
     plateLabel: String,
+    counterLabel: String = "",
+    onOpenIndex: () -> Unit = {},
     isDark: Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -248,6 +251,7 @@ internal fun WoodenCrateFrontLip(
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 11.dp)
                 .clip(RoundedCornerShape(5.dp))
+                .clickable(onClick = onOpenIndex)
                 .background(
                     Brush.horizontalGradient(
                         colors = listOf(brassBorder, brassFill, brassBorder)
@@ -257,12 +261,17 @@ internal fun WoodenCrateFrontLip(
                 .padding(horizontal = 14.dp, vertical = 3.dp),
             contentAlignment = Alignment.Center
         ) {
-            Text(
-                text = plateLabel.uppercase(),
-                style = typo.stampMono.copy(fontSize = 8.5.sp, letterSpacing = 1.4.sp),
-                color = if (isDark) Color(0xFF1F1610) else Color(0xFF332619),
-                maxLines = 1
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text(
+                    text = plateLabel.uppercase(),
+                    style = typo.stampMono.copy(fontSize = 8.5.sp, letterSpacing = 1.1.sp),
+                    color = if (isDark) Color(0xFF1F1610) else Color(0xFF332619),
+                    maxLines = 1
+                )
+                if (counterLabel.isNotBlank()) {
+                    Text("· $counterLabel ▾", style = typo.stampMono.copy(fontSize = 7.sp), color = if (isDark) Color(0xFF1F1610).copy(alpha = 0.78f) else Color(0xFF332619).copy(alpha = 0.82f), maxLines = 1)
+                }
+            }
         }
     }
 }
