@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -41,23 +42,26 @@ class MusicEngine(
     val upNextQueue: StateFlow<List<MusicCatalogItem>> = _upNextQueue.asStateFlow()
 
     private val _inMemoryRecentSpun = MutableStateFlow<List<MusicCatalogItem>>(emptyList())
-    val recentSpun: StateFlow<List<MusicCatalogItem>> = (
-        repository?.recentSpun?.map { rows ->
-            rows.map { row ->
-                MusicCatalogItem(
-                    id = row.trackId,
-                    uri = row.uri,
-                    type = CatalogItemType.TRACK,
-                    title = row.title,
-                    subtitle = row.artist,
-                    artworkUrl = row.artworkUrl,
-                    durationMs = row.durationMs,
-                    isPlayable = true,
-                    artistName = row.artist.substringBefore(",").trim()
-                )
-            }
-        } ?: _inMemoryRecentSpun
-        ).stateIn(
+    private val persistedRecentSpun = repository?.recentSpun ?: flowOf(emptyList())
+    val recentSpun: StateFlow<List<MusicCatalogItem>> = combine(
+        persistedRecentSpun,
+        _inMemoryRecentSpun
+    ) { rows, memory ->
+        val persisted = rows.map { row ->
+            MusicCatalogItem(
+                id = row.trackId,
+                uri = row.uri,
+                type = CatalogItemType.TRACK,
+                title = row.title,
+                subtitle = row.artist,
+                artworkUrl = row.artworkUrl,
+                durationMs = row.durationMs,
+                isPlayable = true,
+                artistName = row.artist.substringBefore(",").trim()
+            )
+        }
+        (memory + persisted).distinctBy { it.uri }.take(20)
+    }.stateIn(
         scope = scope,
         started = SharingStarted.Eagerly,
         initialValue = emptyList()
@@ -112,7 +116,8 @@ class MusicEngine(
         _selectedMoodStampId,
         _isLoadingMoodCrate
     ) { remote, localRecent, moodTracks, moodId, loadingMood ->
-        val mergedRecent = (remote.recentlySpun + localRecent)
+        // Local playback events are newest and authoritative; remote Spotify history fills gaps.
+        val mergedRecent = (localRecent + remote.recentlySpun)
             .distinctBy { it.uri }
             .take(20)
         remote.copy(
@@ -137,19 +142,35 @@ class MusicEngine(
             }
         }
         scope.launch {
+            var previousUri = ""
+            var previousPositionMs = 0L
+            var previousWasPlaying = false
             state.collect { player ->
                 val uri = player.trackUri
-                if (uri.isNotBlank() && player.title.isNotBlank() && (player.isPlaying || uri != lastRecordedUri)) {
-                    if (uri != lastRecordedUri) {
-                        lastRecordedUri = uri
-                        recordLocalPlayHistory(player)
-                        // Remove newly playing item if it was sitting in Up Next
+                val restartedSameTrack = uri.isNotBlank() &&
+                    uri == previousUri &&
+                    player.isPlaying &&
+                    previousWasPlaying &&
+                    previousPositionMs > 30_000L &&
+                    player.positionMs + 10_000L < previousPositionMs
+                val newlyStarted = uri.isNotBlank() &&
+                    player.title.isNotBlank() &&
+                    (uri != previousUri || restartedSameTrack)
+
+                if (newlyStarted) {
+                    // Record locally first; Spotify's Recently Played endpoint can lag behind playback.
+                    runCatching { recordLocalPlayHistory(player) }
+                    if (uri != previousUri) {
                         _upNextQueue.update { queue ->
                             val idx = queue.indexOfFirst { it.uri == uri }
                             if (idx >= 0) queue.toMutableList().apply { removeAt(idx) } else queue
                         }
                     }
+                    lastRecordedUri = uri
                 }
+                previousUri = uri
+                previousPositionMs = player.positionMs
+                previousWasPlaying = player.isPlaying
             }
         }
         scope.launch {
@@ -174,20 +195,18 @@ class MusicEngine(
             isPlayable = true,
             artistName = player.artist.substringBefore(",").trim()
         )
-        if (repository != null) {
-            repository.recordSpunTrack(
-                uri = player.trackUri,
-                trackId = item.id,
-                title = player.title,
-                artist = player.artist,
-                source = player.source.name,
-                durationMs = player.durationMs
-            )
-        } else {
-            _inMemoryRecentSpun.update { existing ->
-                (listOf(item) + existing.filterNot { it.uri == item.uri }).take(20)
-            }
+        // Optimistic in-memory update keeps the crate immediate even while Room is writing.
+        _inMemoryRecentSpun.update { existing ->
+            (listOf(item) + existing.filterNot { it.uri == item.uri }).take(20)
         }
+        repository?.recordSpunTrack(
+            uri = player.trackUri,
+            trackId = item.id,
+            title = player.title,
+            artist = player.artist,
+            source = player.source.name,
+            durationMs = player.durationMs
+        )
     }
 
     fun selectSource(source: MusicSource) {
@@ -220,21 +239,18 @@ class MusicEngine(
         _miniPlayerDismissed.value = false
         scope.launch {
             if (item.type == CatalogItemType.TRACK && item.uri.isNotBlank() && item.title.isNotBlank()) {
-                if (repository != null) {
-                    repository.recordSpunTrack(
-                        uri = item.uri,
-                        trackId = item.id,
-                        title = item.title,
-                        artist = item.subtitle,
-                        artworkUrl = item.artworkUrl,
-                        source = if (item.uri.startsWith("spotify:")) "SPOTIFY" else "LOCAL",
-                        durationMs = item.durationMs
-                    )
-                } else {
-                    _inMemoryRecentSpun.update { existing ->
-                        (listOf(item) + existing.filterNot { it.uri == item.uri }).take(20)
-                    }
+                _inMemoryRecentSpun.update { existing ->
+                    (listOf(item) + existing.filterNot { it.uri == item.uri }).take(20)
                 }
+                repository?.recordSpunTrack(
+                    uri = item.uri,
+                    trackId = item.id,
+                    title = item.title,
+                    artist = item.subtitle,
+                    artworkUrl = item.artworkUrl,
+                    source = if (item.uri.startsWith("spotify:")) "SPOTIFY" else "LOCAL",
+                    durationMs = item.durationMs
+                )
             }
         }
         playUri(item.uri)
