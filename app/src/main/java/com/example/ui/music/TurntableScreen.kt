@@ -935,31 +935,45 @@ fun TurntableScreen(
                             }
                             val currentLineIndex = lyricsState?.lines?.indexOfLast { it.timeMs <= playerState.positionMs } ?: -1
                             val lines = lyricsState?.lines.orEmpty()
-                            val visibleLines = if (lyricsExpanded) {
-                                lines.drop((currentLineIndex - 2).coerceAtLeast(0)).take(7)
-                            } else {
-                                (-2..2).mapNotNull { lines.getOrNull(currentLineIndex + it) }.take(5)
-                            }
+                            val centerLine = if (currentLineIndex < 0) 2 else currentLineIndex
+                            val lineOffsets = if (lyricsExpanded) -3..3 else -2..2
+                            val visibleSlots = lineOffsets.map { offset -> (centerLine + offset) to lines.getOrNull(centerLine + offset) }
                             when (lyricsState?.status) {
                                 LyricsStatus.SYNCED -> {
                                     Spacer(Modifier.height(1.dp))
-                                    visibleLines.forEachIndexed { index, line ->
-                                        val active = line == lines.getOrNull(currentLineIndex)
+                                    visibleSlots.forEach { (lineIndex, line) ->
+                                        val active = line != null && lineIndex == currentLineIndex
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .then(if (active) Modifier.background(colors.dustyRose.copy(alpha = 0.40f), RoundedCornerShape(18.dp)) else Modifier)
-                                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                                                .height(if (lyricsExpanded) 27.dp else 25.dp),
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            Text(
-                                                line.text,
-                                                style = typo.cardCover.copy(fontSize = if (active) 15.sp else 13.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal),
-                                                color = if (active) colors.inkPrimary else colors.inkMuted.copy(alpha = 0.82f),
-                                                textAlign = TextAlign.Center,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
+                                            if (active) {
+                                                Box(
+                                                    Modifier
+                                                        .fillMaxWidth(0.88f)
+                                                        .height(23.dp)
+                                                        .clip(RoundedCornerShape(18.dp))
+                                                        .background(colors.dustyRose.copy(alpha = 0.43f))
+                                                )
+                                                Text("❧", modifier = Modifier.align(Alignment.CenterStart).padding(start = 12.dp), color = colors.waxOxbloodRose.copy(alpha = 0.85f), style = typo.bodyWarm.copy(fontSize = 13.sp))
+                                                Text("❧", modifier = Modifier.align(Alignment.CenterEnd).padding(end = 12.dp).graphicsLayer { rotationY = 180f }, color = colors.waxOxbloodRose.copy(alpha = 0.85f), style = typo.bodyWarm.copy(fontSize = 13.sp))
+                                            }
+                                            if (line != null) {
+                                                Text(
+                                                    line.text,
+                                                    modifier = Modifier.fillMaxWidth(0.94f),
+                                                    style = typo.cardCover.copy(
+                                                        fontSize = if (active) 17.sp else 14.sp,
+                                                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal
+                                                    ),
+                                                    color = if (active) colors.inkPrimary else colors.inkMuted.copy(alpha = 0.82f),
+                                                    textAlign = TextAlign.Center,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
                                         }
                                     }
                                 }
