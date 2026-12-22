@@ -41,10 +41,10 @@ class PaperSoundPlayer internal constructor(
 
     // Core foley palette. Keep these short and deliberately quiet so they feel like
     // paper, wood and brass in the room rather than conventional game UI sounds.
-    fun playPaperFold(volume: Float = 0.62f) = play(paperFoldId, volume, 0.96f)
+    fun playPaperFold(volume: Float = 0.62f, rate: Float = 0.96f) = play(paperFoldId, volume, rate)
     fun playWaxCrack(volume: Float = 0.52f) = play(waxCrackId, volume, 0.92f)
     fun playPaperTear(volume: Float = 0.48f) = play(paperTearId, volume, 0.94f)
-    fun playBrassClasp(volume: Float = 0.48f) = play(brassClaspId, volume, 0.90f)
+    fun playBrassClasp(volume: Float = 0.48f, rate: Float = 0.90f) = play(brassClaspId, volume, rate)
     fun playSoftTick(volume: Float = 0.30f) = play(softTickId, volume, 0.96f)
     fun playBreathIn(volume: Float = 0.40f) = play(breathInId, volume, 0.92f)
     fun playBreathOut(volume: Float = 0.38f) = play(breathOutId, volume, 0.90f)
