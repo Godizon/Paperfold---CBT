@@ -777,16 +777,16 @@ fun TurntableScreen(
 
                     // Wide vintage console: spinning record at left, taped sleeve and metadata at right.
                     Surface(
-                        shape = RoundedCornerShape(36.dp),
-                        color = if (colors.isDark) colors.cardstockPrimary else Color(0xFFF0E7D8),
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (colors.isDark) Color(0xFF352E2A) else Color(0xFFF7F2EA),
                         border = BorderStroke(1.2.dp, if (colors.isDark) colors.hairline else Color(0xFFC9BBA5)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .widthIn(max = 560.dp)
                             .aspectRatio(1.56f)
-                            .paperElevationShadow(7.dp, shape = RoundedCornerShape(36.dp))
+                            .paperElevationShadow(7.dp, shape = RoundedCornerShape(16.dp))
                             .paperFiberGrain()
-                            .stitchedBorder(insetDp = 10.dp, cornerRadiusDp = 27.dp)
+                            .stitchedBorder(insetDp = 10.dp, cornerRadiusDp = 12.dp)
                     ) {
                         Box(Modifier.fillMaxSize().padding(10.dp)) {
                             Row(
@@ -799,12 +799,12 @@ fun TurntableScreen(
                                     albumArtBitmap = playerState.albumArtBitmap,
                                     hapticsEnabled = settings.hapticsEnabled,
                                     onTogglePlay = { musicEngine.togglePlayPause() },
-                                    modifier = Modifier.width(215.dp),
+                                    modifier = Modifier.weight(0.60f),
                                     frameless = true
                                 )
                                 Column(
                                     modifier = Modifier
-                                        .weight(1f)
+                                        .weight(0.36f)
                                         .fillMaxSize()
                                         .padding(top = 12.dp, bottom = 14.dp)
                                         .clip(RoundedCornerShape(6.dp))
@@ -824,11 +824,20 @@ fun TurntableScreen(
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(2.dp))
+                                            .aspectRatio(1f)
+                                            .clip(RoundedCornerShape(1.dp))
                                             .border(1.dp, colors.hairline)
                                     ) {
-                                        SleeveLandscape(Modifier.fillMaxSize())
+                                        playerState.albumArtBitmap?.let { art ->
+                                            Image(
+                                                bitmap = art.asImageBitmap(),
+                                                contentDescription = "Album artwork",
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                        } ?: Box(Modifier.fillMaxSize().background(Color(0xFFE6D4C8)), contentAlignment = Alignment.Center) {
+                                            Text("✿", color = Color(0xFFFAF6F0))
+                                        }
                                     }
                                     Text(
                                         playerState.title.ifBlank { "A quiet record" },
@@ -839,7 +848,7 @@ fun TurntableScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        playerState.albumName.ifBlank { playerState.artist.ifBlank { "Paperfold listening room" } },
+                                        playerState.artist.ifBlank { "Paperfold listening room" },
                                         style = typo.bodyWarm.copy(fontSize = 12.sp, fontStyle = FontStyle.Italic),
                                         color = colors.inkSecondary,
                                         textAlign = TextAlign.Center,
@@ -898,9 +907,9 @@ fun TurntableScreen(
                                 .fillMaxWidth()
                                 .padding(start = 7.dp, end = 2.dp, top = 8.dp, bottom = 5.dp)
                                 .height(if (lyricsExpanded) 280.dp else 218.dp)
-                                .graphicsLayer { rotationZ = 1.1f }
-                                .clip(TornPaperShape(roughness = 8.5f))
-                                .background(Color(0xFFD9B5AE).copy(alpha = 0.78f))
+                                .graphicsLayer { rotationZ = 1.6f }
+                                .clip(TornPaperShape(roughness = 2.2f))
+                                .background(Color(0xFFE9D4D3))
                         )
                         Box(
                             Modifier
@@ -908,20 +917,21 @@ fun TurntableScreen(
                                 .padding(start = 3.dp, end = 7.dp, top = 4.dp, bottom = 8.dp)
                                 .height(if (lyricsExpanded) 280.dp else 218.dp)
                                 .graphicsLayer { rotationZ = -0.7f }
-                                .clip(TornPaperShape(roughness = 9f))
-                                .background(Color(0xFFE9DCC9))
-                                .border(1.dp, Color(0xFFCBBBA4), TornPaperShape(roughness = 8f))
+                                .graphicsLayer { rotationZ = -2.2f }
+                                .clip(TornPaperShape(roughness = 2.0f))
+                                .background(Color(0xFFDECBB8))
+                                .border(1.dp, Color(0xFFCBBBA4), TornPaperShape(roughness = 2.0f))
                         )
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 10.dp, vertical = 2.dp)
                                 .height(if (lyricsExpanded) 280.dp else 218.dp)
-                                .clip(TornPaperShape(roughness = 10f))
-                                .background(if (colors.isDark) colors.cardstockPrimary else Color(0xFFF5EBDD))
+                                .clip(TornPaperShape(roughness = 2.2f))
+                                .background(if (colors.isDark) Color(0xFF352E2A) else Color(0xFFFAF6F0))
                                 .paperFiberGrain(seed = 241)
-                                .paperElevationShadow(5.dp, shape = TornPaperShape(roughness = 10f))
-                                .border(1.dp, Color(0xFFD2C1A9), TornPaperShape(roughness = 9f))
+                                .paperElevationShadow(5.dp, shape = TornPaperShape(roughness = 2.2f))
+                                .border(1.dp, Color(0xFFD2C1A9), TornPaperShape(roughness = 2.2f))
                                 .padding(horizontal = 18.dp, vertical = 13.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(3.dp)
