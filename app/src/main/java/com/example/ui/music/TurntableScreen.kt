@@ -810,24 +810,25 @@ fun TurntableScreen(
                                     modifier = Modifier
                                         .weight(0.36f)
                                         .fillMaxSize()
-                                        .padding(top = 12.dp, bottom = 14.dp)
+                                        .padding(top = 3.dp, bottom = 3.dp)
                                         .clip(RoundedCornerShape(6.dp))
-                                        .background(colors.cardstockSecondary)
+                                        .background(if (colors.isDark) Color(0xFF352E2A) else Color(0xFFFAF6F0))
                                         .border(1.dp, colors.hairline, RoundedCornerShape(6.dp))
-                                        .padding(horizontal = 7.dp, vertical = 8.dp),
+                                        .padding(horizontal = 5.dp, vertical = 4.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .width(48.dp)
-                                            .height(13.dp)
+                                            .width(42.dp)
+                                            .height(10.dp)
                                             .graphicsLayer { rotationZ = -3f }
                                             .background(colors.dustyRose.copy(alpha = 0.48f))
                                     )
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .widthIn(max = 98.dp)
                                             .aspectRatio(1f)
                                             .clip(RoundedCornerShape(1.dp))
                                             .border(1.dp, colors.hairline)
@@ -845,18 +846,18 @@ fun TurntableScreen(
                                     }
                                     Text(
                                         playerState.title.ifBlank { "A quiet record" },
-                                        style = typo.cardCover.copy(fontSize = 17.sp),
+                                        style = typo.cardCover.copy(fontSize = 13.sp),
                                         color = colors.inkPrimary,
                                         textAlign = TextAlign.Center,
-                                        maxLines = 2,
+                                        maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         playerState.artist.ifBlank { "Paperfold listening room" },
-                                        style = typo.bodyWarm.copy(fontSize = 12.sp, fontStyle = FontStyle.Italic),
+                                        style = typo.bodyWarm.copy(fontSize = 10.sp, fontStyle = FontStyle.Italic),
                                         color = colors.inkSecondary,
                                         textAlign = TextAlign.Center,
-                                        maxLines = 2,
+                                        maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Box(
