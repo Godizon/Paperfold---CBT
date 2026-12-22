@@ -436,7 +436,10 @@ fun VinylCrateBrowser(
                                     totalY += delta.y
                                     tracker.addPosition(change.uptimeMillis, change.position)
                                     val nextY = (dragOffsetY.value + delta.y).coerceIn(-flipThresholdPx * 1.4f, flipThresholdPx * 1.4f)
-                                    scope.launch { dragOffsetY.snapTo(nextY) }
+                                    // Apply each pointer delta synchronously in the gesture coroutine.
+                                    // Launching one coroutine per move queues stale offsets and makes
+                                    // the rear stack appear to react before the front sleeve.
+                                    dragOffsetY.snapTo(nextY)
                                     change.consume()
                                 }
                             } while (event.changes.any { it.pressed })
@@ -570,17 +573,12 @@ fun VinylCrateBrowser(
                         val slotSpec = CrateStackProfile[slot]
                         val nextSpec = CrateStackProfile[(slot - 1).coerceAtLeast(0)]
 
-                        val animatedSlotScale = if (slot == 0) {
-                            1.0f
-                        } else {
-                            slotSpec.scale + (nextSpec.scale - slotSpec.scale) * forwardInterp
-                        }
-                        val animatedSlotOffsetYDp = if (slot == 0) {
-                            0f
-                        } else {
-                            slotSpec.offsetYDp + (nextSpec.offsetYDp - slotSpec.offsetYDp) * forwardInterp
-                        }
-                        val slotDim = if (slot == 0) 0f else slotSpec.dimAlpha * (1f - forwardInterp * 0.45f)
+                        // Rear sleeves stay seated while the front sleeve is being dragged.
+                        // Only the front record follows the finger; the stack must not "sink"
+                        // underneath it before the selected jacket begins moving.
+                        val animatedSlotScale = slotSpec.scale
+                        val animatedSlotOffsetYDp = slotSpec.offsetYDp
+                        val slotDim = if (slot == 0) 0f else slotSpec.dimAlpha
 
                         if (slot > 0) {
                             // Background stacked sleeves seated behind front wooden lip
@@ -628,8 +626,13 @@ fun VinylCrateBrowser(
                                         cameraDistance = cameraDistancePx
                                         transformOrigin = TransformOrigin(0.5f, 1f)
                                         rotationX = flipTiltX
-                                        if (reducedMotion && !isPulledOut) {
-                                            translationX = dragOffsetY.value * 0.45f
+                                        if (!isPulledOut) {
+                                            // Keep the active sleeve physically under the finger.
+                                            // A restrained tilt adds paper flex without hiding it
+                                            // or exposing/moving the rear records first.
+                                            translationY = dragOffsetY.value
+                                            translationX = if (reducedMotion) 0f else dragOffsetY.value * 0.025f
+                                            rotationX = if (reducedMotion) 0f else (dragDownFrac * 16f).coerceIn(0f, 16f)
                                         }
                                         alpha = flipAlpha
                                     }
