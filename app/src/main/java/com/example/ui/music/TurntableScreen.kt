@@ -865,7 +865,7 @@ fun TurntableScreen(
                             )
                             when (lyrics?.status) {
                                 LyricsStatus.SYNCED -> {
-                                    val visibleLines = lyrics.lines.let { lines ->
+                                    val visibleLines = lyrics?.lines.orEmpty().let { lines ->
                                         if (lyricsExpanded) lines.drop((currentLineIndex - 2).coerceAtLeast(0)).take(7)
                                         else listOfNotNull(lines.getOrNull(currentLineIndex - 1), currentLine, lines.getOrNull(currentLineIndex + 1))
                                     }
@@ -885,7 +885,7 @@ fun TurntableScreen(
                                     }
                                 }
                                 LyricsStatus.PLAIN -> Text(
-                                    lyrics.plainLyrics.orEmpty(),
+                                    lyrics?.plainLyrics.orEmpty(),
                                     style = typo.cardCover.copy(fontSize = 16.sp),
                                     color = colors.inkPrimary,
                                     textAlign = TextAlign.Center
