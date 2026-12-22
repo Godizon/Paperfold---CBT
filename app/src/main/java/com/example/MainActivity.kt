@@ -814,7 +814,8 @@ private fun PaperfoldButterflySurprise(
                         val takeoff = if (p > 1f) p - 1f else 0f
                         rotationZ = (1f - p.coerceAtMost(1f)) * -9f + takeoff * 24f * flightDirection
                         alpha = if (p > 1.82f) (2f - p) / 0.18f else 1f
-                        shadowElevation = if (resting) 5.dp.toPx() else 2.dp.toPx()
+                        // No rectangular elevation shadow: the butterfly must float as a cut-paper silhouette.
+                        shadowElevation = 0f
                     }
                     .clickable(
                         interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
