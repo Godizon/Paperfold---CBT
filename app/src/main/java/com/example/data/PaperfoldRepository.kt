@@ -170,6 +170,7 @@ fun String.fromJsonArrayString(): List<String> {
 }
 
 class PaperfoldRepository(private val db: PaperfoldDatabase) {
+    val cachedLyricsDao = db.cachedLyricsDao()
     val thoughtChecks: Flow<List<ThoughtCheckEntity>> = db.thoughtCheckDao().observeAll()
     val thoughtRecords: Flow<List<ThoughtRecordEntity>> = db.thoughtRecordDao().observeAll()
     val activityTickets: Flow<List<ActivityTicketEntity>> = db.activityTicketDao().observeAll()
