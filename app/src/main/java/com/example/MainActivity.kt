@@ -89,6 +89,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.ThemeMode
 import com.example.data.music.AmbientTrack
@@ -708,11 +711,37 @@ private fun PaperfoldButterflySurprise(
     var flightDirection by androidx.compose.runtime.remember { mutableIntStateOf(1) }
     val density = androidx.compose.ui.platform.LocalDensity.current
     val scope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var appInForeground by androidx.compose.runtime.remember {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            appInForeground = event == Lifecycle.Event.ON_START ||
+                event == Lifecycle.Event.ON_RESUME
+            if (event == Lifecycle.Event.ON_STOP || event == Lifecycle.Event.ON_PAUSE) {
+                appInForeground = false
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     LaunchedEffect(enabled, cycleSeed) {
         if (!enabled) return@LaunchedEffect
-        // Long, varied quiet gaps keep the surprise occasional rather than distracting.
-        delay(Random.nextLong(35_000L, 155_000L))
+        // Count down only while Paperfold is visible. Switching apps pauses the
+        // remaining wait; returning resumes it instead of triggering a missed surprise.
+        var remainingWaitMs = Random.nextLong(35_000L, 155_000L)
+        while (remainingWaitMs > 0L) {
+            if (appInForeground) {
+                val stepMs = minOf(100L, remainingWaitMs)
+                delay(stepMs)
+                remainingWaitMs -= stepMs
+            } else {
+                delay(100L)
+            }
+        }
         restX = Random.nextFloat().coerceIn(0.12f, 0.72f)
         restY = Random.nextFloat().coerceIn(0.16f, 0.68f)
         flightDirection = if (Random.nextBoolean()) 1 else -1
