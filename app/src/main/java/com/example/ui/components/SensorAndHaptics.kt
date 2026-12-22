@@ -119,6 +119,39 @@ object PaperHaptics {
         }
     }
 
+    /** A tiny, crisp paper-contact tick for selecting tabs, cards and list rows. */
+    fun paperSelect(view: View, enabled: Boolean) {
+        if (!enabled) return
+        view.performHapticFeedback(
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                HapticFeedbackConstants.TEXT_HANDLE_MOVE
+            } else HapticFeedbackConstants.CLOCK_TICK
+        )
+    }
+
+    /** Soft compression used when a paper panel begins to open or a drawer slides out. */
+    fun paperLift(view: View, enabled: Boolean) {
+        if (!enabled) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            view.performHapticFeedback(HapticFeedbackConstants.GESTURE_START)
+        } else {
+            view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        }
+    }
+
+    /** A slightly firmer landing when a fold, record or drawer settles into place. */
+    fun paperSettle(view: View, enabled: Boolean) {
+        if (!enabled) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            view.performHapticFeedback(HapticFeedbackConstants.GESTURE_END)
+        } else {
+            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        }
+    }
+
+    /** A restrained double confirmation for sealing, saving or completing an action. */
+    fun paperSeal(view: View, enabled: Boolean) = confirmSeal(view, enabled)
+
     /** Eyes-closed gentle vibration cues for breathing (1 soft buzz = inhale, 2 gentle taps = exhale). */
     fun breathCue(context: Context, isInhale: Boolean, enabled: Boolean) {
         if (!enabled) return
