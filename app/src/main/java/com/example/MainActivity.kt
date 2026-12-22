@@ -549,6 +549,7 @@ fun PaperfoldAppRoot(
                     if (!showStartupCard && (!settings.isPinEnabled || isUnlocked)) {
                         PaperfoldButterflySurprise(
                             enabled = true,
+                            hapticsEnabled = settings.hapticsEnabled,
                             modifier = Modifier.fillMaxSize().zIndex(140f)
                         )
                     }
@@ -637,8 +638,8 @@ private fun FolderIndexTabBar(
                         .minimumInteractiveComponentSize()
                         .clickable(role = Role.Tab) {
                             if (!isActive) {
-                                PaperHaptics.softTick(view, hapticsEnabled)
-                                sound.playSoftTick()
+                                PaperHaptics.paperSelect(view, hapticsEnabled)
+                                sound.playPageTurn()
                                 onSelectTab(spec.tab)
                             }
                         }
@@ -693,9 +694,12 @@ private fun FolderIndexTabBar(
 @Composable
 private fun PaperfoldButterflySurprise(
     enabled: Boolean,
+    hapticsEnabled: Boolean,
     modifier: Modifier = Modifier
 ) {
     val colors = PaperStudio.colors
+    val sound = LocalPaperSoundPlayer.current
+    val view = LocalView.current
     val progress = remember { Animatable(0f) }
     var resting by androidx.compose.runtime.remember { mutableStateOf(false) }
     var cycleSeed by androidx.compose.runtime.remember { mutableIntStateOf(0) }
@@ -713,14 +717,18 @@ private fun PaperfoldButterflySurprise(
         restY = Random.nextFloat().coerceIn(0.16f, 0.68f)
         flightDirection = if (Random.nextBoolean()) 1 else -1
         resting = false
+        sound.playPaperSlide()
         progress.snapTo(0f)
         progress.animateTo(
             1f,
             animationSpec = tween(Random.nextInt(1050, 1750), easing = FastOutSlowInEasing)
         )
         resting = true
+        sound.playWaxCrack(volume = 0.28f)
+        PaperHaptics.paperSettle(view, hapticsEnabled)
         delay(Random.nextLong(9_000L, 27_000L))
         resting = false
+        sound.playPaperFold(volume = 0.34f)
         progress.animateTo(
             2f,
             animationSpec = tween(Random.nextInt(950, 1550), easing = LinearOutSlowInEasing)
@@ -772,6 +780,8 @@ private fun PaperfoldButterflySurprise(
                         indication = null
                     ) {
                         // Cancel the scheduled linger cycle and let the note take off now.
+                        PaperHaptics.paperLift(view, hapticsEnabled)
+                        sound.playPaperFold(volume = 0.42f)
                         resting = false
                         cycleSeed++
                         scope.launch {
