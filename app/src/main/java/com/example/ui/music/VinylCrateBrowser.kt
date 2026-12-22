@@ -715,25 +715,151 @@ private fun CrateIndexSheet(
 ) {
     val colors = PaperStudio.colors
     val typo = PaperStudio.typography
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = colors.cardstockPrimary, contentColor = colors.inkPrimary) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+    val spineStock = listOf(
+        Color(0xFFD8C1A2), Color(0xFFC9B5A0), Color(0xFFB9BFAE),
+        Color(0xFFD7B5A9), Color(0xFFC7B9C9), Color(0xFFB9C6C0),
+        Color(0xFFE0CBAE), Color(0xFFBCA58E)
+    )
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = colors.cardstockPrimary,
+        contentColor = colors.inkPrimary
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 24.dp)
+        ) {
             Text(title, style = typo.bodyWarm.copy(fontSize = 25.sp), color = colors.inkPrimary)
-            Text("${items.size} records · crate index", style = typo.stampMono.copy(fontSize = 10.sp), color = colors.inkSecondary)
-            Spacer(Modifier.height(12.dp))
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                itemsIndexed(items, key = { _, item -> item.uri }) { index, item ->
-                    val selected = index == selectedIndex
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (selected) colors.waxOxbloodRose.copy(alpha = 0.10f) else Color.Transparent).clickable { onSelect(index) }.padding(horizontal = 9.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("%02d".format(index + 1), style = typo.stampMono.copy(fontSize = 10.sp), color = colors.inkMuted)
-                        Box(Modifier.size(34.dp).clip(RoundedCornerShape(4.dp)).background(colors.cardstockKraft), contentAlignment = Alignment.Center) { Text("LP", style = typo.stampMono.copy(fontSize = 9.sp), color = colors.inkSecondary) }
-                        Column(Modifier.weight(1f)) {
-                            Text(item.title, style = typo.bodyWarm.copy(fontSize = 14.sp), color = colors.inkPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(item.artistName.ifBlank { item.subtitle }, style = typo.bodyUi.copy(fontSize = 11.sp, fontStyle = FontStyle.Italic), color = colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(
+                Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 13.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    "${items.size} records · spine archive",
+                    style = typo.stampMono.copy(fontSize = 10.sp, letterSpacing = 1.sp),
+                    color = colors.inkSecondary
+                )
+                Text(
+                    "SELECT A SPINE",
+                    style = typo.stampMono.copy(fontSize = 8.sp, letterSpacing = 1.1.sp),
+                    color = colors.inkMuted
+                )
+            }
+
+            // A shallow wooden channel makes the records read as a physical collection,
+            // while each row is styled as the narrow exposed edge of a jacket.
+            Column(
+                Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (colors.isDark) Color(0xFF30251E) else Color(0xFFB99A77))
+                    .border(1.dp, colors.antiqueBrass.copy(alpha = 0.48f), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 7.dp, vertical = 9.dp)
+            ) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                    contentPadding = PaddingValues(vertical = 2.dp)
+                ) {
+                    itemsIndexed(items, key = { _, item -> item.uri }) { index, item ->
+                        val selected = index == selectedIndex
+                        val stock = spineStock[index % spineStock.size]
+                        val spineColor = if (colors.isDark) stock.copy(alpha = 0.78f) else stock
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .height(54.dp)
+                                .paperElevationShadow(
+                                    elevationDp = if (selected) 3.dp else 1.dp,
+                                    shape = RoundedCornerShape(4.dp)
+                                )
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(
+                                    if (selected) {
+                                        if (colors.isDark) Color(0xFF80505A) else Color(0xFFE5C8C0)
+                                    } else spineColor
+                                )
+                                .border(
+                                    width = if (selected) 1.2.dp else 0.55.dp,
+                                    color = if (selected) colors.waxOxbloodRose.copy(alpha = 0.78f)
+                                    else Color(0xFF6C513A).copy(alpha = if (colors.isDark) 0.42f else 0.28f),
+                                    shape = RoundedCornerShape(4.dp)
+                                )
+                                .clickable { onSelect(index) }
+                                .padding(start = 8.dp, end = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(9.dp)
+                        ) {
+                            // Pressed paper end-cap and tiny catalogue stamp.
+                            Box(
+                                Modifier.width(4.dp).height(36.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(if (selected) colors.waxOxbloodRose else Color(0xFF80664B).copy(alpha = 0.58f))
+                            )
+                            Column(
+                                Modifier.width(25.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    "%02d".format(index + 1),
+                                    style = typo.stampMono.copy(fontSize = 9.sp),
+                                    color = Color(0xFF4B392A).copy(alpha = 0.82f)
+                                )
+                                Box(Modifier.width(17.dp).height(1.dp).background(Color(0xFF4B392A).copy(alpha = 0.35f)))
+                            }
+                            Column(
+                                Modifier.weight(1f),
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text(
+                                    item.title,
+                                    style = typo.bodyWarm.copy(fontSize = 14.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal),
+                                    color = Color(0xFF30251E),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    item.artistName.ifBlank { item.subtitle },
+                                    style = typo.bodyUi.copy(fontSize = 10.5.sp, fontStyle = FontStyle.Italic),
+                                    color = Color(0xFF514031).copy(alpha = 0.82f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Text(
+                                if (selected) "●" else "·",
+                                style = typo.stampMono.copy(fontSize = 12.sp),
+                                color = if (selected) colors.waxOxbloodRose else Color(0xFF765C43).copy(alpha = 0.55f)
+                            )
+                            Box(
+                                Modifier.size(34.dp).clip(RoundedCornerShape(5.dp))
+                                    .background(Color(0xFF5B4034).copy(alpha = 0.10f))
+                                    .clickable { onPlay(item) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    "▶",
+                                    color = if (selected) colors.waxOxbloodRose else Color(0xFF65483A),
+                                    style = typo.stampMono.copy(fontSize = 11.sp)
+                                )
+                            }
                         }
-                        Text("▶", modifier = Modifier.clickable { onPlay(item) }.padding(8.dp), color = colors.waxOxbloodRose, style = typo.stampMono.copy(fontSize = 12.sp))
                     }
                 }
+                Spacer(Modifier.height(5.dp))
+                Box(
+                    Modifier.fillMaxWidth().height(3.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(Color(0xFF6D4E35).copy(alpha = 0.38f))
+                )
             }
+            Text(
+                "Tap a spine to bring the record to the front · ▶ to play",
+                Modifier.fillMaxWidth().padding(top = 10.dp),
+                style = typo.bodyUi.copy(fontSize = 10.5.sp, fontStyle = FontStyle.Italic),
+                color = colors.inkSecondary,
+                textAlign = TextAlign.Center
+            )
         }
     }
 }
