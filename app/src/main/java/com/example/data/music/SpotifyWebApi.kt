@@ -208,6 +208,7 @@ class SpotifyWebApi(
     suspend fun getAlbumTracks(
         albumId: String,
         fallbackArtworkUrl: String? = null,
+        fallbackAlbumName: String = "",
         limit: Int = MAX_PLAYLIST_ITEMS_LIMIT
     ): Result<List<MusicCatalogItem>> = withContext(Dispatchers.IO) {
         if (albumId.isBlank()) return@withContext Result.success(emptyList())
@@ -215,7 +216,7 @@ class SpotifyWebApi(
             .addQueryParameter("limit", limit.coerceIn(1, 50).toString())
             .build()
         authedGet(url.toString()).map { body ->
-            SpotifyApiParser.parseAlbumTracksResponse(body, fallbackArtworkUrl = fallbackArtworkUrl)
+            SpotifyApiParser.parseAlbumTracksResponse(body, fallbackArtworkUrl = fallbackArtworkUrl, fallbackAlbumName = fallbackAlbumName)
         }
     }
 
@@ -450,13 +451,16 @@ object SpotifyApiParser {
 
     fun parseAlbumTracksResponse(
         json: String,
-        fallbackArtworkUrl: String? = null
+        fallbackArtworkUrl: String? = null,
+        fallbackAlbumName: String = ""
     ): List<MusicCatalogItem> = runCatching {
         val root = JsonParser.parseString(json).asJsonObject
         val items = root.optArray("items") ?: return emptyList()
         items.mapTrackObjects().map { track ->
             if (track.artworkUrl == null && fallbackArtworkUrl != null) {
-                track.copy(artworkUrl = fallbackArtworkUrl)
+                track.copy(artworkUrl = fallbackArtworkUrl, albumName = fallbackAlbumName)
+            } else if (track.albumName.isBlank() && fallbackAlbumName.isNotBlank()) {
+                track.copy(albumName = fallbackAlbumName)
             } else {
                 track
             }
