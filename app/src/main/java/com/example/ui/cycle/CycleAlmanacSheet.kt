@@ -1230,8 +1230,8 @@ private fun AlmanacPopUpLeaf(
     eyebrow: String,
     title: String,
     detail: String,
-    colors: com.example.ui.theme.PaperfoldColors,
-    typo: com.example.ui.theme.PaperfoldTypography,
+    colors: com.example.ui.theme.PaperColors,
+    typo: com.example.ui.theme.PaperTypographyTokens,
     centre: Boolean = false,
     modifier: Modifier = Modifier
 ) {
