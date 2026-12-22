@@ -13,6 +13,21 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlin.random.Random
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -526,6 +541,12 @@ fun PaperfoldAppRoot(
                                 .zIndex(90f)
                         )
                     }
+                    if (!showStartupCard && (!settings.isPinEnabled || isUnlocked)) {
+                        PaperfoldButterflySurprise(
+                            enabled = true,
+                            modifier = Modifier.fillMaxSize().zIndex(140f)
+                        )
+                    }
                 }
                 }
             }
@@ -654,6 +675,146 @@ private fun FolderIndexTabBar(
                             maxLines = 1
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * A tiny folded-paper love note that occasionally drifts across the whole app,
+ * settles somewhere unobtrusive, and takes off again. Tapping it sends it away.
+ */
+@Composable
+private fun PaperfoldButterflySurprise(
+    enabled: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val colors = PaperStudio.colors
+    val progress = remember { Animatable(0f) }
+    var resting by androidx.compose.runtime.remember { mutableStateOf(false) }
+    var cycleSeed by androidx.compose.runtime.remember { mutableIntStateOf(0) }
+    var restX by androidx.compose.runtime.remember { mutableStateOf(0f) }
+    var restY by androidx.compose.runtime.remember { mutableStateOf(0f) }
+    var flightDirection by androidx.compose.runtime.remember { mutableIntStateOf(1) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+
+    LaunchedEffect(enabled, cycleSeed) {
+        if (!enabled) return@LaunchedEffect
+        // Long, varied quiet gaps keep the surprise occasional rather than distracting.
+        delay(Random.nextLong(35_000L, 155_000L))
+        restX = Random.nextFloat().coerceIn(0.12f, 0.72f)
+        restY = Random.nextFloat().coerceIn(0.16f, 0.68f)
+        flightDirection = if (Random.nextBoolean()) 1 else -1
+        resting = false
+        progress.snapTo(0f)
+        progress.animateTo(
+            1f,
+            animationSpec = tween(Random.nextInt(1050, 1750), easing = FastOutSlowInEasing)
+        )
+        resting = true
+        delay(Random.nextLong(9_000L, 27_000L))
+        resting = false
+        progress.animateTo(
+            2f,
+            animationSpec = tween(Random.nextInt(950, 1550), easing = LinearOutSlowInEasing)
+        )
+        cycleSeed++
+    }
+
+    if (!enabled) return
+    BoxWithConstraints(modifier = modifier) {
+        val widthPx = with(density) { maxWidth.toPx() }
+        val heightPx = with(density) { maxHeight.toPx() }
+        val cardWidth = 132.dp
+        val cardHeight = 82.dp
+        val cardWidthPx = with(density) { cardWidth.toPx() }
+        val cardHeightPx = with(density) { cardHeight.toPx() }
+        val p = progress.value
+        val startX = if (flightDirection > 0) -cardWidthPx else widthPx + cardWidthPx
+        val endX = if (flightDirection > 0) widthPx + cardWidthPx else -cardWidthPx
+        val settledX = (widthPx - cardWidthPx) * restX
+        val settledY = (heightPx - cardHeightPx) * restY
+        val x = when {
+            p <= 1f -> startX + (settledX - startX) * p
+            else -> settledX + (endX - settledX) * (p - 1f)
+        }
+        val y = when {
+            p <= 1f -> settledY + (1f - p) * 24f * flightDirection
+            else -> settledY - (p - 1f) * 46f * flightDirection
+        }
+        val visible = p > 0f && p < 2f
+        if (visible) {
+            Row(
+                modifier = Modifier
+                    .offset { IntOffset(x.toInt(), y.toInt()) }
+                    .graphicsLayer {
+                        val takeoff = if (p > 1f) p - 1f else 0f
+                        rotationZ = (1f - p.coerceAtMost(1f)) * -9f + takeoff * 24f * flightDirection
+                        rotationY = kotlin.math.sin(p * Math.PI).toFloat() * 22f
+                        scaleX = 0.86f + 0.14f * kotlin.math.sin((p.coerceAtMost(1f)) * Math.PI / 2).toFloat()
+                        scaleY = scaleX
+                        alpha = if (p > 1.82f) (2f - p) / 0.18f else 1f
+                        shadowElevation = if (resting) 9.dp.toPx() else 3.dp.toPx()
+                    }
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(colors.cardstockPrimary)
+                    .border(1.dp, colors.antiqueBrass.copy(alpha = 0.65f), RoundedCornerShape(9.dp))
+                    .paperFiberGrain(seed = 714)
+                    .clickable(
+                        interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                        indication = null
+                    ) {
+                        if (resting) {
+                            resting = false
+                            cycleSeed++
+                        }
+                    }
+                    .padding(horizontal = 9.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Canvas(Modifier.size(48.dp, 52.dp)) {
+                    val mid = Offset(size.width * 0.5f, size.height * 0.5f)
+                    val wing = Path().apply {
+                        moveTo(mid.x, mid.y)
+                        cubicTo(size.width * 0.02f, size.height * 0.02f, size.width * 0.02f, size.height * 0.58f, mid.x, mid.y + size.height * 0.10f)
+                        cubicTo(size.width * 0.08f, size.height * 0.98f, size.width * 0.38f, size.height * 0.92f, mid.x, mid.y)
+                        close()
+                    }
+                    val rightWing = Path().apply {
+                        moveTo(mid.x, mid.y)
+                        cubicTo(size.width * 0.98f, size.height * 0.02f, size.width * 0.98f, size.height * 0.58f, mid.x, mid.y + size.height * 0.10f)
+                        cubicTo(size.width * 0.92f, size.height * 0.98f, size.width * 0.62f, size.height * 0.92f, mid.x, mid.y)
+                        close()
+                    }
+                    drawPath(wing, Color(0xFFD7B9B0))
+                    drawPath(rightWing, Color(0xFFC7BBA0))
+                    drawPath(wing, colors.antiqueBrass.copy(alpha = 0.8f), style = Stroke(1.dp.toPx()))
+                    drawPath(rightWing, colors.antiqueBrass.copy(alpha = 0.8f), style = Stroke(1.dp.toPx()))
+                    drawLine(colors.inkSecondary, Offset(mid.x, size.height * 0.23f), Offset(mid.x, size.height * 0.78f), 1.5.dp.toPx(), cap = StrokeCap.Round)
+                    drawCircle(colors.waxOxbloodRose, radius = 2.1.dp.toPx(), center = Offset(mid.x, size.height * 0.18f))
+                    drawLine(colors.inkMuted, Offset(mid.x, size.height * 0.23f), Offset(mid.x - 4.dp.toPx(), size.height * 0.10f), 1.dp.toPx())
+                    drawLine(colors.inkMuted, Offset(mid.x, size.height * 0.23f), Offset(mid.x + 4.dp.toPx(), size.height * 0.10f), 1.dp.toPx())
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        "a little note",
+                        style = PaperStudio.typography.stampMono.copy(fontSize = 7.sp, letterSpacing = 0.8.sp),
+                        color = colors.antiqueBrass
+                    )
+                    Text(
+                        "I love you",
+                        style = PaperStudio.typography.cardCover.copy(fontSize = 14.sp),
+                        color = colors.inkPrimary,
+                        maxLines = 1
+                    )
+                    Text(
+                        "— folded with care",
+                        style = PaperStudio.typography.bodyUi.copy(fontSize = 7.sp, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic),
+                        color = colors.inkSecondary,
+                        maxLines = 1
+                    )
                 }
             }
         }
