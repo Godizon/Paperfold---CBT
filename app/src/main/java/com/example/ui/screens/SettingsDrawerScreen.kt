@@ -111,6 +111,7 @@ import com.example.ui.craft.paperElevationShadow
 import com.example.ui.craft.paperFiberGrain
 import com.example.ui.cycle.SeasonalAdaptationHelper
 import com.example.ui.motion.LocalReducedMotion
+import com.example.ui.motion.LocalPaperSoundPlayer
 import com.example.ui.motion.PaperHaptics
 import com.example.ui.theme.PaperStudio
 import kotlinx.coroutines.delay
@@ -159,6 +160,7 @@ fun SettingsDrawerScreen(
     val typo = PaperStudio.typography
     val context = LocalContext.current
     val view = LocalView.current
+    val sound = LocalPaperSoundPlayer.current
     val scope = rememberCoroutineScope()
 
     var showPhraseDialog by remember { mutableStateOf(false) }
@@ -270,7 +272,8 @@ fun SettingsDrawerScreen(
                             selected = settings.themeMode == ThemeMode.DAYLIGHT,
                             accent = colors.antiqueBrass,
                             onClick = {
-                                PaperHaptics.softTick(view, settings.hapticsEnabled)
+                                PaperHaptics.paperSelect(view, settings.hapticsEnabled)
+                                sound.playPageTurn()
                                 onSetTheme(ThemeMode.DAYLIGHT)
                             },
                             modifier = Modifier.weight(1f).testTag("theme_daylight")
@@ -280,7 +283,8 @@ fun SettingsDrawerScreen(
                             selected = settings.themeMode == ThemeMode.LAMPLIGHT,
                             accent = colors.dustySlateDeep,
                             onClick = {
-                                PaperHaptics.softTick(view, settings.hapticsEnabled)
+                                PaperHaptics.paperSelect(view, settings.hapticsEnabled)
+                                sound.playPageTurn()
                                 onSetTheme(ThemeMode.LAMPLIGHT)
                             },
                             modifier = Modifier.weight(1f).testTag("theme_lamplight")
@@ -290,7 +294,8 @@ fun SettingsDrawerScreen(
                             selected = settings.themeMode == ThemeMode.SYSTEM,
                             accent = colors.sageLeafDeep,
                             onClick = {
-                                PaperHaptics.softTick(view, settings.hapticsEnabled)
+                                PaperHaptics.paperSelect(view, settings.hapticsEnabled)
+                                sound.playPageTurn()
                                 onSetTheme(ThemeMode.SYSTEM)
                             },
                             modifier = Modifier.weight(1f).testTag("theme_system")
@@ -307,7 +312,11 @@ fun SettingsDrawerScreen(
                         subtitle = "Soft clicks on seals, beads & breath cues",
                         checked = settings.hapticsEnabled,
                         hapticsEnabled = settings.hapticsEnabled,
-                        onCheckedChange = onSetHaptics,
+                        onCheckedChange = { enabled ->
+                            PaperHaptics.paperSelect(view, settings.hapticsEnabled)
+                            sound.playGentleButton()
+                            onSetHaptics(enabled)
+                        },
                         testTag = "toggle_haptics"
                     )
                     SettingToggleRow(
@@ -315,7 +324,11 @@ fun SettingsDrawerScreen(
                         subtitle = "Soft paper folds, wax cracks, brass clasps & breath chimes",
                         checked = settings.soundEffectsEnabled,
                         hapticsEnabled = settings.hapticsEnabled,
-                        onCheckedChange = onSetSoundEffects,
+                        onCheckedChange = { enabled ->
+                            PaperHaptics.paperSelect(view, settings.hapticsEnabled)
+                            sound.playGentleButton()
+                            onSetSoundEffects(enabled)
+                        },
                         testTag = "toggle_sound_effects"
                     )
                     SettingToggleRow(
@@ -323,13 +336,18 @@ fun SettingsDrawerScreen(
                         subtitle = "Replace 3D folds, shreds & petal loops with calm fades",
                         checked = settings.gentleMotion,
                         hapticsEnabled = settings.hapticsEnabled,
-                        onCheckedChange = onSetGentleMotion,
+                        onCheckedChange = { enabled ->
+                            PaperHaptics.paperSelect(view, settings.hapticsEnabled)
+                            sound.playGentleButton()
+                            onSetGentleMotion(enabled)
+                        },
                         testTag = "toggle_gentle_motion"
                     )
                     Spacer(Modifier.height(4.dp))
                     OutlinedButton(
                         onClick = {
-                            PaperHaptics.softTick(view, settings.hapticsEnabled)
+                            PaperHaptics.paperLift(view, settings.hapticsEnabled)
+                            sound.playPageTurn()
                             onReplayStartupCard()
                         },
                         shape = RoundedCornerShape(12.dp),
@@ -347,7 +365,8 @@ fun SettingsDrawerScreen(
                     }
                     OutlinedButton(
                         onClick = {
-                            PaperHaptics.softTick(view, settings.hapticsEnabled)
+                            PaperHaptics.paperLift(view, settings.hapticsEnabled)
+                            sound.playPageTurn()
                             onReplayGuidedTour()
                         },
                         shape = RoundedCornerShape(12.dp),
