@@ -45,7 +45,6 @@ import androidx.compose.material.icons.outlined.Eco
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.rounded.Inbox
-import androidx.compose.material.icons.rounded.Eco
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
@@ -561,7 +560,7 @@ private fun FolderIndexTabBar(
     val tabs = listOf(
         FolderTabSpec(DeskTab.DESK, "Desk", Icons.Outlined.MenuBook, Icons.Rounded.MenuBook, "nav_tab_desk"),
         FolderTabSpec(DeskTab.MEMORY_BOX, "Memory Box", Icons.Outlined.Inbox, Icons.Rounded.Inbox, "nav_tab_memory"),
-        FolderTabSpec(DeskTab.ALMANAC, "Almanac", Icons.Outlined.Eco, Icons.Rounded.Eco, "nav_tab_almanac"),
+        FolderTabSpec(DeskTab.ALMANAC, "Almanac", Icons.Outlined.Eco, Icons.Outlined.Eco, "nav_tab_almanac"),
         FolderTabSpec(DeskTab.SETTINGS, "Drawer", Icons.Outlined.Tune, Icons.Rounded.Tune, "nav_tab_settings")
     )
 
