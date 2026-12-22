@@ -23,6 +23,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -82,6 +83,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
@@ -854,7 +856,12 @@ fun TurntableScreen(
                                 Alignment.TopStart, Alignment.TopEnd,
                                 Alignment.BottomStart, Alignment.BottomEnd
                             ).forEach { corner ->
-                                BrassBrad(size = 9.dp, modifier = Modifier.align(corner).padding(5.dp))
+                                Box(
+                                    Modifier.align(corner).padding(5.dp).size(9.dp)
+                                        .clip(CircleShape)
+                                        .background(Brush.radialGradient(listOf(colors.brassHighlight, colors.antiqueBrass, colors.brassShadow)))
+                                        .border(0.5.dp, colors.brassShadow, CircleShape)
+                                )
                             }
                             PressedFlowerSprig(
                                 modifier = Modifier
@@ -1558,3 +1565,29 @@ private data class TornPaperShape(val roughness: Float = 5f) : Shape {
         return Outline.Generic(path)
     }
 }
+
+
+@Composable
+private fun PressedFlowerSprig(modifier: Modifier = Modifier) {
+    val colors = PaperStudio.colors
+    Canvas(modifier = modifier) {
+        val stem = Color(0xFF8B805C)
+        val center = Offset(size.width * 0.48f, size.height * 0.43f)
+        drawLine(stem, Offset(size.width * 0.40f, size.height), Offset(size.width * 0.48f, size.height * 0.43f), strokeWidth = 1.8.dp.toPx())
+        drawLine(stem, Offset(size.width * 0.43f, size.height * 0.72f), Offset(size.width * 0.20f, size.height * 0.56f), strokeWidth = 1.3.dp.toPx())
+        drawLine(stem, Offset(size.width * 0.44f, size.height * 0.63f), Offset(size.width * 0.78f, size.height * 0.50f), strokeWidth = 1.3.dp.toPx())
+        drawOval(Color(0xFF9CA083), topLeft = Offset(size.width * 0.08f, size.height * 0.50f), size = androidx.compose.ui.geometry.Size(size.width * 0.30f, size.height * 0.10f))
+        drawOval(Color(0xFF9CA083), topLeft = Offset(size.width * 0.55f, size.height * 0.46f), size = androidx.compose.ui.geometry.Size(size.width * 0.30f, size.height * 0.09f))
+        val petal = Color(0xFFE7C99F)
+        val rx = size.width * 0.105f
+        val ry = size.height * 0.045f
+        for (i in 0 until 6) {
+            val angle = i * (Math.PI / 3.0)
+            val x = center.x + kotlin.math.cos(angle).toFloat() * size.width * 0.13f
+            val y = center.y + kotlin.math.sin(angle).toFloat() * size.height * 0.075f
+            drawOval(petal, topLeft = Offset(x - rx, y - ry), size = androidx.compose.ui.geometry.Size(rx * 2f, ry * 2f))
+        }
+        drawCircle(Color(0xFF9B7041), radius = size.width * 0.055f, center = center)
+    }
+}
+
