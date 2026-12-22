@@ -11,6 +11,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -29,13 +33,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -224,6 +232,7 @@ fun VinylCrateBrowser(
 
     var frontIndex by remember(activeDivider) { mutableIntStateOf(0) }
     var isPulledOut by remember(activeDivider) { mutableStateOf(false) }
+    var showCrateIndex by remember(activeDivider) { mutableStateOf(false) }
 
     // Clamp index cleanly if underlying sleeve list shrinks or reloads
     LaunchedEffect(sleeves.size) {
@@ -406,65 +415,53 @@ fun VinylCrateBrowser(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .pointerInput(sleeves.size, frontIndex, isPulledOut, flipThresholdPx) {
+                    .pointerInput(sleeves.size, frontIndex, isPulledOut, flipThresholdPx, reducedMotion) {
                         if (sleeves.isEmpty()) return@pointerInput
-                        detectVerticalDragGestures(
-                            onDragEnd = {
-                                val currentDrag = dragOffsetY.value
-                                scope.launch {
-                                    when {
-                                        isPulledOut && currentDrag < -flipThresholdPx * 0.45f -> {
-                                            // Swiping pulled sleeve upward spins directly into Full Turntable
-                                            dragOffsetY.snapTo(0f)
-                                            frontItem?.let {
-                                                PaperHaptics.claspClick(view, hapticsEnabled)
-                                                isPulledOut = false
-                                                onSpinItem(it)
-                                            }
-                                        }
-                                        isPulledOut && currentDrag > flipThresholdPx * 0.45f -> {
-                                            // Swiping pulled sleeve downward tucks it gently back into bin
-                                            dragOffsetY.animateTo(0f, PaperMotionSpecs.GentleSnapSpring)
-                                            PaperHaptics.softTick(view, hapticsEnabled)
-                                            isPulledOut = false
-                                        }
-                                        !isPulledOut && currentDrag > flipThresholdPx -> {
-                                            // Flip front sleeve forward -> next sleeve springs forward
-                                            dragOffsetY.animateTo(
-                                                flipThresholdPx * 1.15f,
-                                                tween(durationMillis = if (reducedMotion) 90 else 140)
-                                            )
-                                            PaperHaptics.softTick(view, hapticsEnabled)
-                                            frontIndex = (frontIndex + 1) % sleeves.size
-                                            dragOffsetY.snapTo(0f)
-                                        }
-                                        !isPulledOut && currentDrag < -flipThresholdPx && frontIndex > 0 -> {
-                                            // Flick up/backward -> bring previous sleeve cleanly back upright
-                                            dragOffsetY.snapTo(0f)
-                                            PaperHaptics.softTick(view, hapticsEnabled)
-                                            frontIndex = (frontIndex - 1).coerceAtLeast(0)
-                                        }
-                                        !isPulledOut && currentDrag < -flipThresholdPx && frontIndex == 0 -> {
-                                            // At front sleeve, gentle upward drag pulls record out to peek!
-                                            dragOffsetY.snapTo(0f)
-                                            PaperHaptics.claspClick(view, hapticsEnabled)
-                                            isPulledOut = true
-                                        }
-                                        else -> {
-                                            dragOffsetY.animateTo(0f, PaperMotionSpecs.GentleSnapSpring)
-                                        }
-                                    }
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            val tracker = VelocityTracker().apply { addPosition(down.uptimeMillis, down.position) }
+                            var totalY = 0f
+                            var dragging = false
+                            do {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                val delta = change.positionChange()
+                                if (!dragging && abs(totalY + delta.y) > viewConfiguration.touchSlop * 0.35f) dragging = true
+                                if (dragging) {
+                                    totalY += delta.y
+                                    tracker.addPosition(change.uptimeMillis, change.position)
+                                    dragOffsetY.snapTo((dragOffsetY.value + delta.y).coerceIn(-flipThresholdPx * 1.4f, flipThresholdPx * 1.4f))
+                                    change.consume()
                                 }
-                            },
-                            onDragCancel = {
-                                scope.launch { dragOffsetY.animateTo(0f, PaperMotionSpecs.GentleSnapSpring) }
-                            },
-                            onVerticalDrag = { _, dragAmount ->
-                                val next = (dragOffsetY.value + dragAmount)
-                                    .coerceIn(-flipThresholdPx * 1.4f, flipThresholdPx * 1.4f)
-                                scope.launch { dragOffsetY.snapTo(next) }
-                            }
-                        )
+                            } while (event.changes.any { it.pressed })
+                            if (dragging) {
+                                val velocity = tracker.calculateVelocity().y
+                                val currentDrag = dragOffsetY.value
+                                when {
+                                    isPulledOut && currentDrag < -flipThresholdPx * 0.45f -> {
+                                        dragOffsetY.snapTo(0f)
+                                        frontItem?.let { PaperHaptics.claspClick(view, hapticsEnabled); isPulledOut = false; onSpinItem(it) }
+                                    }
+                                    isPulledOut && currentDrag > flipThresholdPx * 0.45f -> {
+                                        dragOffsetY.animateTo(0f, spring(dampingRatio = 0.78f, stiffness = 420f))
+                                        PaperHaptics.softTick(view, hapticsEnabled); isPulledOut = false
+                                    }
+                                    !isPulledOut && (currentDrag > with(density) { 90.dp.toPx() } || velocity > 700f || currentDrag > flipThresholdPx) -> {
+                                        if (!reducedMotion) dragOffsetY.animateTo(flipThresholdPx * 1.12f, tween(105))
+                                        dragOffsetY.snapTo(0f)
+                                        PaperHaptics.softTick(view, hapticsEnabled)
+                                        frontIndex = (frontIndex + 1) % sleeves.size
+                                    }
+                                    !isPulledOut && currentDrag < -flipThresholdPx && frontIndex > 0 -> {
+                                        dragOffsetY.snapTo(0f); PaperHaptics.softTick(view, hapticsEnabled); frontIndex--
+                                    }
+                                    !isPulledOut && currentDrag < -flipThresholdPx -> {
+                                        dragOffsetY.snapTo(0f); PaperHaptics.claspClick(view, hapticsEnabled); isPulledOut = true
+                                    }
+                                    else -> dragOffsetY.animateTo(0f, spring(dampingRatio = 0.78f, stiffness = 420f))
+                                }
+                            } else dragOffsetY.snapTo(0f)
+                        }
                     },
                 contentAlignment = Alignment.BottomCenter
             ) {
@@ -680,6 +677,8 @@ fun VinylCrateBrowser(
                 // 4. Front Wooden Lip Overlay (drawn OVER lower ~22% of seated sleeves)
                 WoodenCrateFrontLip(
                     plateLabel = activeDivider.plateLabel,
+                    counterLabel = if (sleeves.isEmpty()) "0 records" else "${frontIndex + 1} / ${sleeves.size} · List",
+                    onOpenIndex = { showCrateIndex = true },
                     isDark = colors.isDark,
                     modifier = Modifier
                         .width(crateWidth)
@@ -687,6 +686,52 @@ fun VinylCrateBrowser(
                         .align(Alignment.BottomCenter)
                         .zIndex(10f)
                 )
+            }
+        }
+    }
+
+    if (showCrateIndex && sleeves.isNotEmpty()) {
+        CrateIndexSheet(
+            title = activeDivider.plateLabel,
+            items = sleeves,
+            selectedIndex = frontIndex,
+            onDismiss = { showCrateIndex = false },
+            onSelect = { index -> frontIndex = index; isPulledOut = false; scope.launch { dragOffsetY.snapTo(0f) }; showCrateIndex = false },
+            onPlay = { item -> showCrateIndex = false; isPulledOut = false; onSpinItem(item) }
+        )
+    }
+}
+
+
+@Composable
+private fun CrateIndexSheet(
+    title: String,
+    items: List<MusicCatalogItem>,
+    selectedIndex: Int,
+    onDismiss: () -> Unit,
+    onSelect: (Int) -> Unit,
+    onPlay: (MusicCatalogItem) -> Unit
+) {
+    val colors = PaperStudio.colors
+    val typo = PaperStudio.typography
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = colors.cardstockPrimary, contentColor = colors.inkPrimary) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+            Text(title, style = typo.displaySerif.copy(fontSize = 25.sp), color = colors.inkPrimary)
+            Text("${items.size} records · crate index", style = typo.stampMono.copy(fontSize = 10.sp), color = colors.inkSecondary)
+            Spacer(Modifier.height(12.dp))
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                itemsIndexed(items, key = { _, item -> item.uri }) { index, item ->
+                    val selected = index == selectedIndex
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (selected) colors.waxOxbloodRose.copy(alpha = 0.10f) else Color.Transparent).clickable { onSelect(index) }.padding(horizontal = 9.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("%02d".format(index + 1), style = typo.stampMono.copy(fontSize = 10.sp), color = colors.inkMuted)
+                        Box(Modifier.size(34.dp).clip(RoundedCornerShape(4.dp)).background(colors.cardstockKraft), contentAlignment = Alignment.Center) { Text("LP", style = typo.stampMono.copy(fontSize = 9.sp), color = colors.inkSecondary) }
+                        Column(Modifier.weight(1f)) {
+                            Text(item.title, style = typo.bodyWarm.copy(fontSize = 14.sp), color = colors.inkPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(item.artistName.ifBlank { item.subtitle }, style = typo.bodyUi.copy(fontSize = 11.sp, fontStyle = FontStyle.Italic), color = colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Text("▶", modifier = Modifier.clickable { onPlay(item) }.padding(8.dp), color = colors.waxOxbloodRose, style = typo.stampMono.copy(fontSize = 12.sp))
+                    }
+                }
             }
         }
     }
