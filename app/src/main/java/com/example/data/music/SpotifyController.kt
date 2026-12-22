@@ -234,6 +234,7 @@ class SpotifyController(
                         appRemote = remote
                         _state.update { it.copy(isConnected = true, isBuffering = false, errorMessage = null) }
                         subscribeToPlayerState(remote)
+                        startPlaybackPositionTicker(remote)
                         pendingUriToPlay?.let { uri ->
                             pendingUriToPlay = null
                             remote.playerApi.play(uri)
@@ -270,7 +271,38 @@ class SpotifyController(
         }
     }
 
+    private var playbackPositionTicker: Job? = null
+
+    private fun startPlaybackPositionTicker(remote: SpotifyAppRemote) {
+        playbackPositionTicker?.cancel()
+        playbackPositionTicker = scope.launch {
+            while (isActive && appRemote === remote && remote.isConnected) {
+                if (!_state.value.isPlaying) {
+                    delay(300L)
+                    continue
+                }
+                remote.playerApi.playerState
+                    .setResultCallback { ps ->
+                        val track = ps.track
+                        if (track?.uri == _state.value.trackUri) {
+                            _state.update { current ->
+                                current.copy(
+                                    positionMs = ps.playbackPosition,
+                                    isPlaying = !ps.isPaused,
+                                    isBuffering = false
+                                )
+                            }
+                        }
+                    }
+                    .setErrorCallback { /* Keep the last known position; playback must never be interrupted. */ }
+                delay(350L)
+            }
+        }
+    }
+
     fun disconnect() {
+        playbackPositionTicker?.cancel()
+        playbackPositionTicker = null
         appRemote?.let { remote ->
             runCatching { SpotifyAppRemote.disconnect(remote) }
         }
