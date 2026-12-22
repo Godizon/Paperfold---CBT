@@ -711,6 +711,16 @@ private fun PaperfoldButterflySurprise(
     var flightDirection by androidx.compose.runtime.remember { mutableIntStateOf(1) }
     val density = androidx.compose.ui.platform.LocalDensity.current
     val scope = rememberCoroutineScope()
+    val wingFlap by androidx.compose.animation.core.rememberInfiniteTransition(label = "origami_wings")
+        .animateFloat(
+            initialValue = 0.18f,
+            targetValue = 1f,
+            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                animation = tween(190, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
+            ),
+            label = "wing_fold"
+        )
     val lifecycleOwner = LocalLifecycleOwner.current
     var appInForeground by androidx.compose.runtime.remember {
         mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
@@ -801,78 +811,59 @@ private fun PaperfoldButterflySurprise(
                     .graphicsLayer {
                         val takeoff = if (p > 1f) p - 1f else 0f
                         rotationZ = (1f - p.coerceAtMost(1f)) * -9f + takeoff * 24f * flightDirection
-                        rotationY = kotlin.math.sin(p * Math.PI).toFloat() * 22f
-                        scaleX = 0.86f + 0.14f * kotlin.math.sin((p.coerceAtMost(1f)) * Math.PI / 2).toFloat()
-                        scaleY = scaleX
                         alpha = if (p > 1.82f) (2f - p) / 0.18f else 1f
-                        shadowElevation = if (resting) 9.dp.toPx() else 3.dp.toPx()
+                        shadowElevation = if (resting) 5.dp.toPx() else 2.dp.toPx()
                     }
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(colors.cardstockPrimary)
-                    .border(1.dp, colors.antiqueBrass.copy(alpha = 0.65f), RoundedCornerShape(9.dp))
-                    .paperFiberGrain(seed = 714)
                     .clickable(
                         interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                         indication = null
                     ) {
-                        // Cancel the scheduled linger cycle and let the note take off now.
                         PaperHaptics.paperLift(view, hapticsEnabled)
                         sound.playPaperFold(volume = 0.42f)
                         resting = false
                         cycleSeed++
                         scope.launch {
-                            progress.animateTo(
-                                2f,
-                                animationSpec = tween(720, easing = LinearOutSlowInEasing)
-                            )
+                            progress.animateTo(2f, animationSpec = tween(720, easing = LinearOutSlowInEasing))
                         }
-                    }
-                    .padding(horizontal = 9.dp, vertical = 8.dp),
+                    },
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                Canvas(Modifier.size(48.dp, 52.dp)) {
-                    val mid = Offset(size.width * 0.5f, size.height * 0.5f)
-                    val wing = Path().apply {
+                Canvas(Modifier.size(66.dp, 62.dp)) {
+                    val mid = Offset(size.width * 0.5f, size.height * 0.52f)
+                    val wingHeight = size.height * 0.40f
+                    val wingWidth = size.width * 0.43f
+                    val leftWing = Path().apply {
                         moveTo(mid.x, mid.y)
-                        cubicTo(size.width * 0.02f, size.height * 0.02f, size.width * 0.02f, size.height * 0.58f, mid.x, mid.y + size.height * 0.10f)
-                        cubicTo(size.width * 0.08f, size.height * 0.98f, size.width * 0.38f, size.height * 0.92f, mid.x, mid.y)
+                        cubicTo(mid.x - wingWidth * 0.12f, mid.y - wingHeight * 1.10f, mid.x - wingWidth * 1.15f, mid.y - wingHeight * 1.05f, mid.x - wingWidth, mid.y - wingHeight * 0.10f)
+                        cubicTo(mid.x - wingWidth * 0.95f, mid.y + wingHeight * 0.48f, mid.x - wingWidth * 0.25f, mid.y + wingHeight * 0.60f, mid.x, mid.y)
                         close()
                     }
                     val rightWing = Path().apply {
                         moveTo(mid.x, mid.y)
-                        cubicTo(size.width * 0.98f, size.height * 0.02f, size.width * 0.98f, size.height * 0.58f, mid.x, mid.y + size.height * 0.10f)
-                        cubicTo(size.width * 0.92f, size.height * 0.98f, size.width * 0.62f, size.height * 0.92f, mid.x, mid.y)
+                        cubicTo(mid.x + wingWidth * 0.12f, mid.y - wingHeight * 1.10f, mid.x + wingWidth * 1.15f, mid.y - wingHeight * 1.05f, mid.x + wingWidth, mid.y - wingHeight * 0.10f)
+                        cubicTo(mid.x + wingWidth * 0.95f, mid.y + wingHeight * 0.48f, mid.x + wingWidth * 0.25f, mid.y + wingHeight * 0.60f, mid.x, mid.y)
                         close()
                     }
-                    drawPath(wing, Color(0xFFD7B9B0))
+                    drawContext.transform.scale(wingFlap, 1f, mid)
+                    drawPath(leftWing, Color(0xFFD7B9B0))
                     drawPath(rightWing, Color(0xFFC7BBA0))
-                    drawPath(wing, colors.antiqueBrass.copy(alpha = 0.8f), style = Stroke(1.dp.toPx()))
-                    drawPath(rightWing, colors.antiqueBrass.copy(alpha = 0.8f), style = Stroke(1.dp.toPx()))
-                    drawLine(colors.inkSecondary, Offset(mid.x, size.height * 0.23f), Offset(mid.x, size.height * 0.78f), 1.5.dp.toPx(), cap = StrokeCap.Round)
-                    drawCircle(colors.waxOxbloodRose, radius = 2.1.dp.toPx(), center = Offset(mid.x, size.height * 0.18f))
-                    drawLine(colors.inkMuted, Offset(mid.x, size.height * 0.23f), Offset(mid.x - 4.dp.toPx(), size.height * 0.10f), 1.dp.toPx())
-                    drawLine(colors.inkMuted, Offset(mid.x, size.height * 0.23f), Offset(mid.x + 4.dp.toPx(), size.height * 0.10f), 1.dp.toPx())
+                    drawPath(leftWing, colors.antiqueBrass.copy(alpha = 0.9f), style = Stroke(1.2.dp.toPx()))
+                    drawPath(rightWing, colors.antiqueBrass.copy(alpha = 0.9f), style = Stroke(1.2.dp.toPx()))
+                    drawContext.transform.scale(1f / wingFlap.coerceAtLeast(0.18f), 1f, mid)
+                    drawLine(colors.antiqueBrass.copy(alpha = 0.8f), mid, Offset(mid.x - wingWidth * 0.78f, mid.y - wingHeight * 0.52f), 0.8.dp.toPx())
+                    drawLine(colors.antiqueBrass.copy(alpha = 0.8f), mid, Offset(mid.x + wingWidth * 0.78f, mid.y - wingHeight * 0.52f), 0.8.dp.toPx())
+                    drawLine(colors.inkSecondary, Offset(mid.x, mid.y - 5.dp.toPx()), Offset(mid.x, mid.y + 12.dp.toPx()), 1.8.dp.toPx(), cap = StrokeCap.Round)
+                    drawCircle(colors.waxOxbloodRose, radius = 2.dp.toPx(), center = Offset(mid.x, mid.y - 6.dp.toPx()))
+                    drawLine(colors.inkMuted, Offset(mid.x, mid.y - 6.dp.toPx()), Offset(mid.x - 4.dp.toPx(), mid.y - 13.dp.toPx()), 1.dp.toPx())
+                    drawLine(colors.inkMuted, Offset(mid.x, mid.y - 6.dp.toPx()), Offset(mid.x + 4.dp.toPx(), mid.y - 13.dp.toPx()), 1.dp.toPx())
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        "a little note",
-                        style = PaperStudio.typography.stampMono.copy(fontSize = 7.sp, letterSpacing = 0.8.sp),
-                        color = colors.antiqueBrass
-                    )
-                    Text(
-                        "I love you",
-                        style = PaperStudio.typography.cardCover.copy(fontSize = 14.sp),
-                        color = colors.inkPrimary,
-                        maxLines = 1
-                    )
-                    Text(
-                        "— folded with care",
-                        style = PaperStudio.typography.bodyUi.copy(fontSize = 7.sp, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic),
-                        color = colors.inkSecondary,
-                        maxLines = 1
-                    )
-                }
+                Text(
+                    "I love you",
+                    style = PaperStudio.typography.cardCover.copy(fontSize = 13.sp),
+                    color = colors.inkPrimary,
+                    maxLines = 1
+                )
             }
         }
     }
