@@ -11,6 +11,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -365,6 +367,8 @@ fun VintageVinylTurntable(
                     .padding(top = 12.dp, end = 12.dp)
                     .size(width = 64.dp, height = discSize * 0.82f)
                     .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
                         onClickLabel = if (isPlaying) "Lift tonearm and pause" else "Drop tonearm and play"
                     ) {
                         PaperHaptics.claspClick(view, hapticsEnabled)
@@ -383,7 +387,7 @@ fun VintageVinylTurntable(
                 ) {
                     val pivot = Offset(size.width * 0.64f, size.height * 0.14f)
                     val elbow = Offset(size.width * 0.50f, size.height * 0.72f)
-                    val head = Offset(size.width * 0.30f, size.height * 0.89f)
+                    val head = Offset(size.width * 0.43f, size.height * 0.82f)
 
                     // Subtle shadow beneath arm
                     drawLine(
