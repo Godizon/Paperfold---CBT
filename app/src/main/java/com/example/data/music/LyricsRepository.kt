@@ -86,7 +86,7 @@ class LyricsRepository(
                 array.mapNotNull { it.takeIf { e -> e.isJsonObject }?.asJsonObject }
                     .filter { obj ->
                         val d = obj.get("duration")?.takeIf { !it.isJsonNull }?.asDouble?.toLong()
-                        durationSeconds == null || d == null || kotlin.math.abs(d - durationSeconds) <= 5L
+                        durationSeconds == null || (d != null && kotlin.math.abs(d - durationSeconds) <= 5L)
                     }
                     .minByOrNull { obj ->
                         val d = obj.get("duration")?.takeIf { !it.isJsonNull }?.asDouble?.toLong()
@@ -129,12 +129,20 @@ class LyricsRepository(
     }
 
     private fun findSiblingLrc(audioUri: Uri, title: String): String? {
-        // Direct filesystem URI.
-        if (audioUri.scheme == "file") {
-            val audio = audioUri.path?.let(::File) ?: return null
-            val base = audio.nameWithoutExtension
-            val candidates = listOf(File(audio.parentFile, "$base.lrc"), File(audio.parentFile, "$title.lrc"))
-            return candidates.firstOrNull { it.isFile }?.readText()
+        // Direct filesystem URI or a MediaStore URI whose filesystem path remains exposed.
+        val audioFile = when (audioUri.scheme) {
+            "file" -> audioUri.path?.let(::File)
+            "content" -> runCatching {
+                context.contentResolver.query(audioUri, arrayOf("_data"), null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0)?.let(::File) else null
+                }
+            }.getOrNull()
+            else -> null
+        }
+        if (audioFile != null) {
+            val base = audioFile.nameWithoutExtension
+            val candidates = listOf(File(audioFile.parentFile, "$base.lrc"), File(audioFile.parentFile, "$title.lrc"))
+            candidates.firstOrNull { it.isFile }?.let { return it.readText() }
         }
 
         // SAF tree URIs allow listing sibling documents without requesting broad storage access.
