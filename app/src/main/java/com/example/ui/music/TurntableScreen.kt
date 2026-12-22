@@ -102,6 +102,7 @@ import com.example.data.music.MusicCatalogItem
 import com.example.data.music.MusicEngine
 import com.example.data.music.MusicPlayerState
 import com.example.data.music.MusicSource
+import com.example.data.music.LyricsStatus
 import com.example.data.music.PlaylistItemsResult
 import com.example.data.music.RecordSleeveTarget
 import com.example.data.music.RepeatMode
@@ -157,6 +158,7 @@ fun TurntableScreen(
     val reducedMotion = LocalReducedMotion.current
 
     val playerState by musicEngine.state.collectAsStateWithLifecycle()
+    val lyricsState by musicEngine.lyrics.collectAsStateWithLifecycle()
     val localTracks by musicEngine.localTracks.collectAsStateWithLifecycle()
     val isSpotifyAuthorized by musicEngine.isSpotifyAuthorized.collectAsStateWithLifecycle()
     val crateState by musicEngine.crateState.collectAsStateWithLifecycle()
@@ -826,11 +828,34 @@ fun TurntableScreen(
                                     color = colors.antiqueBrass
                                 )
                             }
+                            val lyrics = lyricsState
+                            val currentLineIndex = lyrics?.lines?.indexOfLast { it.timeMs <= playerState.positionMs } ?: -1
+                            val currentLine = lyrics?.lines?.getOrNull(currentLineIndex)
+                            val statusLabel = when (lyrics?.status) {
+                                LyricsStatus.LOADING -> "LOADING"
+                                LyricsStatus.SYNCED -> "SYNCED"
+                                LyricsStatus.PLAIN -> "PLAIN"
+                                LyricsStatus.INSTRUMENTAL -> "INSTRUMENTAL"
+                                LyricsStatus.NOT_FOUND -> "NOT FOUND"
+                                null -> "WAITING"
+                            }
                             Text(
-                                if (lyricsExpanded) "Your song, written on paper." else "A little paper for the words.",
+                                when (lyrics?.status) {
+                                    LyricsStatus.LOADING -> "Finding the words for this record…"
+                                    LyricsStatus.SYNCED -> "Synchronized to the turning record."
+                                    LyricsStatus.PLAIN -> "A printed lyric sheet, without timing."
+                                    LyricsStatus.INSTRUMENTAL -> "An instrumental pressing."
+                                    LyricsStatus.NOT_FOUND -> "No lyric sheet found for this track."
+                                    null -> "A little paper for the words."
+                                },
                                 style = typo.bodyWarm.copy(fontSize = 13.sp, fontStyle = FontStyle.Italic),
                                 color = colors.inkSecondary,
                                 textAlign = TextAlign.Center
+                            )
+                            Text(
+                                statusLabel,
+                                style = typo.stampMono.copy(fontSize = 8.sp, letterSpacing = 1.sp),
+                                color = colors.antiqueBrass
                             )
                             Box(
                                 modifier = Modifier
@@ -838,17 +863,38 @@ fun TurntableScreen(
                                     .height(1.dp)
                                     .background(colors.antiqueBrass.copy(alpha = 0.28f))
                             )
-                            Text(
-                                "Synced lyrics will appear here when available.",
-                                style = typo.cardCover.copy(fontSize = if (lyricsExpanded) 18.sp else 15.sp),
-                                color = colors.inkMuted,
-                                textAlign = TextAlign.Center
-                            )
-                            if (lyricsExpanded) {
-                                Text(
-                                    "Paperfold needs a licensed lyrics source to display and synchronise song lyrics. Spotify playback and controls continue as usual.",
-                                    style = typo.bodyWarm.copy(fontSize = 12.sp),
-                                    color = colors.inkSecondary,
+                            when (lyrics?.status) {
+                                LyricsStatus.SYNCED -> {
+                                    val visibleLines = lyrics.lines.let { lines ->
+                                        if (lyricsExpanded) lines.drop((currentLineIndex - 2).coerceAtLeast(0)).take(7)
+                                        else listOfNotNull(lines.getOrNull(currentLineIndex - 1), currentLine, lines.getOrNull(currentLineIndex + 1))
+                                    }
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        visibleLines.forEach { line ->
+                                            val active = line == currentLine
+                                            Text(
+                                                line.text.ifBlank { " " },
+                                                style = typo.cardCover.copy(fontSize = if (active) 19.sp else 15.sp),
+                                                color = if (active) colors.inkPrimary else colors.inkMuted.copy(alpha = 0.72f),
+                                                textAlign = TextAlign.Center
+                                            )
+                                        }
+                                    }
+                                }
+                                LyricsStatus.PLAIN -> Text(
+                                    lyrics.plainLyrics.orEmpty(),
+                                    style = typo.cardCover.copy(fontSize = 16.sp),
+                                    color = colors.inkPrimary,
+                                    textAlign = TextAlign.Center
+                                )
+                                LyricsStatus.INSTRUMENTAL -> Text("♪", style = typo.displayTitle.copy(fontSize = 28.sp), color = colors.antiqueBrass)
+                                LyricsStatus.LOADING, LyricsStatus.NOT_FOUND, null -> Text(
+                                    if (lyrics?.status == LyricsStatus.LOADING) "The paper is being prepared…" else "This record has no available lyric sheet yet.",
+                                    style = typo.cardCover.copy(fontSize = 15.sp),
+                                    color = colors.inkMuted,
                                     textAlign = TextAlign.Center
                                 )
                             }
