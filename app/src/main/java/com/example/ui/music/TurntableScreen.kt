@@ -666,6 +666,7 @@ fun TurntableScreen(
                         .fillMaxSize()
                         .padding(horizontal = 20.dp, vertical = 12.dp)
                         .navigationBarsPadding()
+                        .verticalScroll(scrollState)
                         .testTag("full_turntable_mode"),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -737,10 +738,7 @@ fun TurntableScreen(
                     Spacer(modifier = Modifier.height(10.dp))
 
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                            .verticalScroll(scrollState),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
