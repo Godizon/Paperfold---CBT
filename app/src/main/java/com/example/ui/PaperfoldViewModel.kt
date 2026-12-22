@@ -81,19 +81,14 @@ class PaperfoldViewModel(application: Application) : AndroidViewModel(applicatio
     private val _bypassAutoTour = MutableStateFlow(false)
     val bypassAutoTour: StateFlow<Boolean> = _bypassAutoTour.asStateFlow()
 
-    private val _showAlmanacSheet = MutableStateFlow(false)
-    val showAlmanacSheet: StateFlow<Boolean> = _showAlmanacSheet.asStateFlow()
-
     private val _pendingRestTicket = MutableStateFlow(false)
     val pendingRestTicket: StateFlow<Boolean> = _pendingRestTicket.asStateFlow()
 
     fun openAlmanac() {
-        _showAlmanacSheet.value = false
         _selectedTab.value = DeskTab.ALMANAC
     }
 
     fun closeAlmanac() {
-        _showAlmanacSheet.value = false
         _selectedTab.value = DeskTab.DESK
     }
 
