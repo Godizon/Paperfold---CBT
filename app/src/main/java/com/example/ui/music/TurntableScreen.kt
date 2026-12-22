@@ -942,17 +942,32 @@ fun TurntableScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text("Lyrics", style = typo.cardCover.copy(fontSize = 23.sp, fontStyle = FontStyle.Italic), color = colors.inkPrimary)
-                                Text(
-                                    when (lyricsState?.status) {
-                                        LyricsStatus.SYNCED -> "● SYNCED"
-                                        LyricsStatus.PLAIN -> "● PLAIN"
-                                        LyricsStatus.INSTRUMENTAL -> "● INSTRUMENTAL"
-                                        LyricsStatus.LOADING -> "○ LOADING"
-                                        else -> "○ NOT FOUND"
-                                    },
-                                    style = typo.stampMono.copy(fontSize = 8.sp, letterSpacing = 0.7.sp),
-                                    color = colors.antiqueBrass
-                                )
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (colors.isDark) Color(0xFF352E2A) else Color(0xFFFAF6F0),
+                                    border = BorderStroke(0.8.dp, Color(0xFFD2C5B4))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Box(Modifier.size(6.dp).clip(CircleShape).background(
+                                            if (lyricsState?.status == LyricsStatus.SYNCED) Color(0xFF5B9A68) else colors.antiqueBrass
+                                        ))
+                                        Text(
+                                            when (lyricsState?.status) {
+                                                LyricsStatus.SYNCED -> "SYNCED"
+                                                LyricsStatus.PLAIN -> "PLAIN"
+                                                LyricsStatus.INSTRUMENTAL -> "INSTRUMENTAL"
+                                                LyricsStatus.LOADING -> "LOADING"
+                                                else -> "OFFLINE"
+                                            },
+                                            style = typo.stampMono.copy(fontSize = 7.5.sp, letterSpacing = 0.7.sp),
+                                            color = colors.inkSecondary
+                                        )
+                                    }
+                                }
                             }
                             val currentLineIndex = lyricsState?.lines?.indexOfLast { it.timeMs <= lyricClockPositionMs } ?: -1
                             val lines = lyricsState?.lines.orEmpty()
@@ -971,13 +986,7 @@ fun TurntableScreen(
                                             contentAlignment = Alignment.Center
                                         ) {
                                             if (active) {
-                                                Box(
-                                                    Modifier
-                                                        .fillMaxWidth(0.88f)
-                                                        .height(23.dp)
-                                                        .clip(RoundedCornerShape(18.dp))
-                                                        .background(colors.dustyRose.copy(alpha = 0.43f))
-                                                )
+                                                WatercolorLyricStroke(Modifier.fillMaxWidth(0.88f).height(25.dp))
                                                 Text("❧", modifier = Modifier.align(Alignment.CenterStart).padding(start = 12.dp), color = colors.waxOxbloodRose.copy(alpha = 0.85f), style = typo.bodyWarm.copy(fontSize = 13.sp))
                                                 Text("❧", modifier = Modifier.align(Alignment.CenterEnd).padding(end = 12.dp).graphicsLayer { rotationY = 180f }, color = colors.waxOxbloodRose.copy(alpha = 0.85f), style = typo.bodyWarm.copy(fontSize = 13.sp))
                                             }
@@ -1017,29 +1026,29 @@ fun TurntableScreen(
                             Spacer(Modifier.weight(1f, fill = false))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.End,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    if (lyricsExpanded) "FOLD AWAY  ⌃" else "TAP TO UNFOLD  ⌄",
-                                    style = typo.stampMono.copy(fontSize = 8.sp, letterSpacing = 1.sp),
-                                    color = colors.antiqueBrass
-                                )
-                                Text(
-                                    if (savedLyric.isNotBlank()) "▣" else "♧",
-                                    style = typo.cardCover.copy(fontSize = 23.sp),
-                                    color = colors.antiqueBrass,
-                                    modifier = Modifier.clickable {
+                                Canvas(
+                                    modifier = Modifier.size(width = 18.dp, height = 25.dp).clickable {
                                         val line = lyricsState?.lines?.getOrNull(currentLineIndex)?.text.orEmpty()
                                         if (line.isNotBlank()) {
                                             savedLyric = line
                                             onToast("Lyric saved")
                                             PaperHaptics.claspClick(view, settings.hapticsEnabled)
-                                        } else {
-                                            onToast("No current lyric to save")
-                                        }
+                                        } else onToast("No current lyric to save")
                                     }
-                                )
+                                ) {
+                                    val path = Path().apply {
+                                        moveTo(size.width * 0.18f, size.height * 0.08f)
+                                        lineTo(size.width * 0.82f, size.height * 0.08f)
+                                        lineTo(size.width * 0.82f, size.height * 0.92f)
+                                        lineTo(size.width * 0.50f, size.height * 0.68f)
+                                        lineTo(size.width * 0.18f, size.height * 0.92f)
+                                        close()
+                                    }
+                                    drawPath(path, Color(0xFFB49253), style = Stroke(width = 1.5.dp.toPx()))
+                                }
                             }
                         }
                     }
