@@ -105,7 +105,8 @@ fun VintageVinylTurntable(
     albumArtBitmap: Bitmap?,
     hapticsEnabled: Boolean,
     onTogglePlay: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    frameless: Boolean = false
 ) {
     val colors = PaperStudio.colors
     val reducedMotion = LocalReducedMotion.current
@@ -158,16 +159,20 @@ fun VintageVinylTurntable(
     val vinylGrooveDark = Color(0xFF120F0D)
 
     Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = plinthColor,
-        border = BorderStroke(1.25.dp, plinthBorder),
+        shape = if (frameless) RoundedCornerShape(0.dp) else RoundedCornerShape(24.dp),
+        color = if (frameless) Color.Transparent else plinthColor,
+        border = if (frameless) null else BorderStroke(1.25.dp, plinthBorder),
         modifier = modifier
             .widthIn(max = 330.dp)
             .fillMaxWidth()
             .aspectRatio(1.06f)
-            .paperElevationShadow(10.dp, shape = RoundedCornerShape(24.dp))
-            .paperFiberGrain()
-            .stitchedBorder(insetDp = 9.dp, cornerRadiusDp = 17.dp)
+            .then(
+                if (frameless) Modifier
+                else Modifier
+                    .paperElevationShadow(10.dp, shape = RoundedCornerShape(24.dp))
+                    .paperFiberGrain()
+                    .stitchedBorder(insetDp = 9.dp, cornerRadiusDp = 17.dp)
+            )
             .testTag("vinyl_turntable_plinth")
     ) {
         BoxWithConstraints(
@@ -178,27 +183,27 @@ fun VintageVinylTurntable(
             val discSize = minOf(maxWidth, maxHeight) * 0.96f
             val labelSize = discSize * 0.37f
 
-            // Inner cotton mat recess
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(
-                                matInnerColor,
-                                if (colors.isDark) Color(0xFF2F2621) else colors.cardstockSecondary
+            // The reference uses one continuous cream platter; the outer console owns its frame.
+            if (!frameless) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(
+                                    matInnerColor,
+                                    if (colors.isDark) Color(0xFF2F2621) else colors.cardstockSecondary
+                                )
                             )
                         )
-                    )
-                    .border(0.75.dp, colors.hairline.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
-            )
-
-            // 4 corner BrassBrad rivets
-            BrassBrad(size = 10.dp, modifier = Modifier.align(Alignment.TopStart).padding(6.dp))
-            BrassBrad(size = 10.dp, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp))
-            BrassBrad(size = 10.dp, modifier = Modifier.align(Alignment.BottomStart).padding(6.dp))
-            BrassBrad(size = 10.dp, modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp))
+                        .border(0.75.dp, colors.hairline.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
+                )
+                BrassBrad(size = 10.dp, modifier = Modifier.align(Alignment.TopStart).padding(6.dp))
+                BrassBrad(size = 10.dp, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp))
+                BrassBrad(size = 10.dp, modifier = Modifier.align(Alignment.BottomStart).padding(6.dp))
+                BrassBrad(size = 10.dp, modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp))
+            }
 
             // Spinning Vinyl Disc + Paper Label
             Box(
