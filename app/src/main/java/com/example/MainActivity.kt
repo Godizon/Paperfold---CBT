@@ -735,9 +735,9 @@ private fun PaperfoldButterflySurprise(
         // Make the first surprise arrive soon after launch so users can verify
         // the feature; later appearances remain occasional and unpredictable.
         var remainingWaitMs = if (cycleSeed == 0) {
-            Random.nextLong(8_000L, 18_000L)
+            Random.nextLong(8_000L, 60_000L)
         } else {
-            Random.nextLong(45_000L, 120_000L)
+            Random.nextLong(4L * 60_000L, 8L * 60_000L)
         }
         while (remainingWaitMs > 0L) {
             if (appInForeground) {
