@@ -41,9 +41,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.Eco
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.rounded.Inbox
+import androidx.compose.material.icons.rounded.Eco
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
@@ -78,7 +80,7 @@ import com.example.ui.DeskTab
 import com.example.ui.PaperfoldViewModel
 import com.example.ui.cards.CrumpleTossCardScreen
 import com.example.ui.components.rememberDeviceTilt
-import com.example.ui.cycle.CycleAlmanacSheet
+import com.example.ui.cycle.CycleAlmanacContent
 import com.example.ui.craft.paperElevationShadow
 import com.example.ui.craft.paperFiberGrain
 import com.example.ui.craft.stitchedBorder
@@ -217,7 +219,6 @@ fun PaperfoldAppRoot(
                 val cycleState by vm.cycleState.collectAsStateWithLifecycle()
                 val cycleLogs by vm.cycleLogs.collectAsStateWithLifecycle()
                 val dailyComfortLogs by vm.dailyComfortLogs.collectAsStateWithLifecycle()
-                val showAlmanacSheet by vm.showAlmanacSheet.collectAsStateWithLifecycle()
                 val pendingRestTicket by vm.pendingRestTicket.collectAsStateWithLifecycle()
                 val playerState by vm.musicEngine.state.collectAsStateWithLifecycle()
                 val miniPlayerDismissed by vm.musicEngine.miniPlayerDismissed.collectAsStateWithLifecycle()
@@ -340,6 +341,24 @@ fun PaperfoldAppRoot(
                                                     onDeleteRecord = vm::deleteThoughtRecord,
                                                     onDeleteCompletion = vm::deleteActivityCompletion,
                                                     onDeleteSession = vm::deleteRegulationSession
+                                                )
+                                                DeskTab.ALMANAC -> CycleAlmanacContent(
+                                                    settings = settings,
+                                                    cycleState = cycleState,
+                                                    cycleLogs = cycleLogs,
+                                                    dailyComfortLogs = dailyComfortLogs,
+                                                    onDismiss = vm::closeAlmanac,
+                                                    onPeriodStartedToday = { vm.logPeriodStartedToday() },
+                                                    onPeriodEndedToday = { vm.logPeriodEndedToday() },
+                                                    onTogglePeriodDay = { day -> vm.togglePeriodDay(day) },
+                                                    onSelectFlowLevel = vm::setDailyFlowLevel,
+                                                    onToggleComfortTag = vm::toggleDailyComfortTag,
+                                                    onSetManualSeasonOverride = vm::setManualSeasonOverride,
+                                                    onOpenGentleRestTicket = vm::openGentleRestTicketFromAlmanac,
+                                                    thoughtChecks = checks,
+                                                    thoughtRecords = records,
+                                                    activityCompletions = completions,
+                                                    regulationSessions = sessions
                                                 )
                                                 DeskTab.SETTINGS -> SettingsDrawerScreen(
                                                     settings = settings,
@@ -491,26 +510,7 @@ fun PaperfoldAppRoot(
                         }
                     }
 
-                    if (showAlmanacSheet) {
-                        CycleAlmanacSheet(
-                            settings = settings,
-                            cycleState = cycleState,
-                            cycleLogs = cycleLogs,
-                            dailyComfortLogs = dailyComfortLogs,
-                            onDismiss = vm::closeAlmanac,
-                            onPeriodStartedToday = { vm.logPeriodStartedToday() },
-                            onPeriodEndedToday = { vm.logPeriodEndedToday() },
-                            onTogglePeriodDay = { day -> vm.togglePeriodDay(day) },
-                            onSelectFlowLevel = vm::setDailyFlowLevel,
-                            onToggleComfortTag = vm::toggleDailyComfortTag,
-                            onSetManualSeasonOverride = vm::setManualSeasonOverride,
-                            onOpenGentleRestTicket = vm::openGentleRestTicketFromAlmanac,
-                            thoughtChecks = checks,
-                            thoughtRecords = records,
-                            activityCompletions = completions,
-                            regulationSessions = sessions
-                        )
-                    }
+
                 }
                     }
 
@@ -544,7 +544,7 @@ private data class FolderTabSpec(
 
 /**
  * Stitched File-Folder Index Tabs navigation bar:
- * Three cardstock divider tabs overlapping softly along the lower edge;
+ * Four cardstock divider tabs overlapping softly along the lower edge;
  * active tab pops upward 6.dp with a tiny glowing antique brass dot marker.
  */
 @Composable
@@ -561,6 +561,7 @@ private fun FolderIndexTabBar(
     val tabs = listOf(
         FolderTabSpec(DeskTab.DESK, "Desk", Icons.Outlined.MenuBook, Icons.Rounded.MenuBook, "nav_tab_desk"),
         FolderTabSpec(DeskTab.MEMORY_BOX, "Memory Box", Icons.Outlined.Inbox, Icons.Rounded.Inbox, "nav_tab_memory"),
+        FolderTabSpec(DeskTab.ALMANAC, "Almanac", Icons.Outlined.Eco, Icons.Rounded.Eco, "nav_tab_almanac"),
         FolderTabSpec(DeskTab.SETTINGS, "Drawer", Icons.Outlined.Tune, Icons.Rounded.Tune, "nav_tab_settings")
     )
 
