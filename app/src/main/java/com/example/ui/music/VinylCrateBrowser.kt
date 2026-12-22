@@ -63,6 +63,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -93,6 +94,7 @@ import com.example.ui.motion.PaperHaptics
 import com.example.ui.motion.PaperMotionSpecs
 import com.example.ui.motion.rememberCameraDistancePx
 import com.example.ui.theme.PaperStudio
+import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -784,7 +786,7 @@ private fun CrateIndexSheet(
                         val spineColor = if (colors.isDark) stock.copy(alpha = 0.78f) else stock
                         Row(
                             Modifier.fillMaxWidth()
-                                .height(54.dp)
+                                .height(68.dp)
                                 .paperElevationShadow(
                                     elevationDp = if (selected) 3.dp else 1.dp,
                                     shape = RoundedCornerShape(4.dp)
@@ -808,12 +810,12 @@ private fun CrateIndexSheet(
                         ) {
                             // Pressed paper end-cap and tiny catalogue stamp.
                             Box(
-                                Modifier.width(4.dp).height(36.dp)
+                                Modifier.width(4.dp).height(48.dp)
                                     .clip(RoundedCornerShape(2.dp))
                                     .background(if (selected) colors.waxOxbloodRose else Color(0xFF80664B).copy(alpha = 0.58f))
                             )
                             Column(
-                                Modifier.width(25.dp),
+                                Modifier.width(23.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
@@ -824,20 +826,45 @@ private fun CrateIndexSheet(
                                 )
                                 Box(Modifier.width(17.dp).height(1.dp).background(Color(0xFF4B392A).copy(alpha = 0.35f)))
                             }
+                            if (!item.artworkUrl.isNullOrBlank()) {
+                                AsyncImage(
+                                    model = item.artworkUrl,
+                                    contentDescription = "${item.albumName.ifBlank { item.title }} cover",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.width(34.dp).height(48.dp)
+                                        .clip(RoundedCornerShape(3.dp))
+                                        .border(0.6.dp, Color(0xFF6C513A).copy(alpha = 0.38f), RoundedCornerShape(3.dp))
+                                )
+                            } else {
+                                Box(
+                                    Modifier.width(34.dp).height(48.dp).clip(RoundedCornerShape(3.dp))
+                                        .background(Color(0xFF9C8062).copy(alpha = 0.35f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("LP", style = typo.stampMono.copy(fontSize = 8.sp), color = Color(0xFF4B392A))
+                                }
+                            }
                             Column(
                                 Modifier.weight(1f),
                                 verticalArrangement = Arrangement.Center
                             ) {
                                 Text(
+                                    item.albumName.ifBlank { "Single / EP" }.uppercase(),
+                                    style = typo.stampMono.copy(fontSize = 7.5.sp, letterSpacing = 0.65.sp),
+                                    color = Color(0xFF514031).copy(alpha = 0.72f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
                                     item.title,
-                                    style = typo.bodyWarm.copy(fontSize = 14.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal),
+                                    style = typo.bodyWarm.copy(fontSize = 13.5.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal),
                                     color = Color(0xFF30251E),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     item.artistName.ifBlank { item.subtitle },
-                                    style = typo.bodyUi.copy(fontSize = 10.5.sp, fontStyle = FontStyle.Italic),
+                                    style = typo.bodyUi.copy(fontSize = 10.sp, fontStyle = FontStyle.Italic),
                                     color = Color(0xFF514031).copy(alpha = 0.82f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
