@@ -715,15 +715,9 @@ fun VinylCrateBrowser(
             items = sleeves,
             selectedIndex = frontIndex,
             onDismiss = { showCrateIndex = false },
-            // Selecting a spine brings that record to the front and pulls it partway
-            // out of the wooden crate. A second tap on the exposed sleeve/disc spins it.
-            onSelect = {
-                index ->
-                frontIndex = index
-                scope.launch { dragOffsetY.snapTo(0f) }
-                isPulledOut = true
-                showCrateIndex = false
-            },
+            // Keep the index open: the selected spine itself rises out of the rack.
+            // Playback is deliberately a second tap on that same spine.
+            onSelect = { index -> frontIndex = index },
             onPlay = { item -> showCrateIndex = false; isPulledOut = false; onSpinItem(item) }
         )
     }
@@ -742,6 +736,7 @@ private fun CrateIndexSheet(
 ) {
     val colors = PaperStudio.colors
     val typo = PaperStudio.typography
+    var juttingIndex by remember(items) { mutableIntStateOf(selectedIndex) }
     val spineStock = listOf(
         Color(0xFFD8C1A2), Color(0xFFC9B5A0), Color(0xFFB9BFAE),
         Color(0xFFD7B5A9), Color(0xFFC7B9C9), Color(0xFFB9C6C0),
@@ -789,14 +784,28 @@ private fun CrateIndexSheet(
                     contentPadding = PaddingValues(vertical = 2.dp)
                 ) {
                     itemsIndexed(items, key = { _, item -> item.uri }) { index, item ->
-                        val selected = index == selectedIndex
+                        val selected = index == juttingIndex
+                        val jut = animateFloatAsState(
+                            targetValue = if (selected) 1f else 0f,
+                            animationSpec = spring(dampingRatio = 0.72f, stiffness = 360f),
+                            label = "crate_spine_jut_$index"
+                        ).value
                         val stock = spineStock[index % spineStock.size]
                         val spineColor = if (colors.isDark) stock.copy(alpha = 0.78f) else stock
                         Row(
                             Modifier.fillMaxWidth()
                                 .height(68.dp)
+                                .zIndex(if (selected) 3f else 1f)
+                                .graphicsLayer {
+                                    translationX = 13.dp.toPx() * jut
+                                    translationY = -7.dp.toPx() * jut
+                                    scaleX = 1f + 0.018f * jut
+                                    scaleY = 1f + 0.12f * jut
+                                    shadowElevation = 7.dp.toPx() * jut
+                                    cameraDistance = 18f * density
+                                }
                                 .paperElevationShadow(
-                                    elevationDp = if (selected) 3.dp else 1.dp,
+                                    elevationDp = 1.dp + 4.dp * jut,
                                     shape = RoundedCornerShape(4.dp)
                                 )
                                 .clip(RoundedCornerShape(4.dp))
@@ -811,7 +820,14 @@ private fun CrateIndexSheet(
                                     else Color(0xFF6C513A).copy(alpha = if (colors.isDark) 0.42f else 0.28f),
                                     shape = RoundedCornerShape(4.dp)
                                 )
-                                .clickable { onSelect(index) }
+                                .clickable {
+                                    if (juttingIndex == index) {
+                                        onPlay(item)
+                                    } else {
+                                        juttingIndex = index
+                                        onSelect(index)
+                                    }
+                                }
                                 .padding(start = 8.dp, end = 5.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(9.dp)
@@ -906,7 +922,7 @@ private fun CrateIndexSheet(
                 )
             }
             Text(
-                "Tap a spine to bring the record to the front · ▶ to play",
+                "Tap a spine to pull it forward · tap it again to play · ▶ plays now",
                 Modifier.fillMaxWidth().padding(top = 10.dp),
                 style = typo.bodyUi.copy(fontSize = 10.5.sp, fontStyle = FontStyle.Italic),
                 color = colors.inkSecondary,
