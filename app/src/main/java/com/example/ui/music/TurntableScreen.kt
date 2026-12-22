@@ -775,7 +775,7 @@ fun TurntableScreen(
                                 albumArtBitmap = playerState.albumArtBitmap,
                                 hapticsEnabled = settings.hapticsEnabled,
                                 onTogglePlay = { musicEngine.togglePlayPause() },
-                                modifier = Modifier.width(205.dp)
+                                modifier = Modifier.width(215.dp)
                             )
                             Column(
                                 modifier = Modifier
@@ -862,7 +862,7 @@ fun TurntableScreen(
                             Modifier
                                 .fillMaxWidth()
                                 .padding(start = 7.dp, end = 2.dp, top = 8.dp, bottom = 5.dp)
-                                .height(if (lyricsExpanded) 260.dp else 188.dp)
+                                .height(if (lyricsExpanded) 280.dp else 218.dp)
                                 .graphicsLayer { rotationZ = 1.1f }
                                 .clip(RoundedCornerShape(7.dp))
                                 .background(colors.dustyRose.copy(alpha = 0.52f))
@@ -888,7 +888,7 @@ fun TurntableScreen(
                                 .border(1.dp, colors.hairline, RoundedCornerShape(7.dp))
                                 .padding(horizontal = 18.dp, vertical = 13.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -913,7 +913,7 @@ fun TurntableScreen(
                             val visibleLines = if (lyricsExpanded) {
                                 lines.drop((currentLineIndex - 2).coerceAtLeast(0)).take(7)
                             } else {
-                                (-1..3).mapNotNull { lines.getOrNull(currentLineIndex + it) }.take(5)
+                                (-2..2).mapNotNull { lines.getOrNull(currentLineIndex + it) }.take(5)
                             }
                             when (lyricsState?.status) {
                                 LyricsStatus.SYNCED -> {
@@ -929,7 +929,7 @@ fun TurntableScreen(
                                         ) {
                                             Text(
                                                 line.text,
-                                                style = typo.cardCover.copy(fontSize = if (active) 17.sp else 14.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal),
+                                                style = typo.cardCover.copy(fontSize = if (active) 15.sp else 13.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal),
                                                 color = if (active) colors.inkPrimary else colors.inkMuted.copy(alpha = 0.82f),
                                                 textAlign = TextAlign.Center,
                                                 maxLines = 1,
