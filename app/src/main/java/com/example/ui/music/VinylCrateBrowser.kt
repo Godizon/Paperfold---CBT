@@ -715,7 +715,15 @@ fun VinylCrateBrowser(
             items = sleeves,
             selectedIndex = frontIndex,
             onDismiss = { showCrateIndex = false },
-            onSelect = { index -> frontIndex = index; isPulledOut = false; scope.launch { dragOffsetY.snapTo(0f) }; showCrateIndex = false },
+            // Selecting a spine brings that record to the front and pulls it partway
+            // out of the wooden crate. A second tap on the exposed sleeve/disc spins it.
+            onSelect = {
+                index ->
+                frontIndex = index
+                scope.launch { dragOffsetY.snapTo(0f) }
+                isPulledOut = true
+                showCrateIndex = false
+            },
             onPlay = { item -> showCrateIndex = false; isPulledOut = false; onSpinItem(item) }
         )
     }
