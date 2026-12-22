@@ -316,7 +316,7 @@ fun TurntableScreen(
             val res = when (target) {
                 is RecordSleeveTarget.Album -> {
                     val albumId = target.item.albumId ?: target.item.id
-                    api.getAlbumTracks(albumId = albumId, fallbackArtworkUrl = target.item.artworkUrl)
+                    api.getAlbumTracks(albumId = albumId, fallbackArtworkUrl = target.item.artworkUrl, fallbackAlbumName = target.item.title)
                 }
                 is RecordSleeveTarget.Artist -> {
                     api.searchArtistTracks(artistName = target.artistName)
