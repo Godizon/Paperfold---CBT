@@ -27,6 +27,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -48,11 +51,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -69,12 +70,15 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.sp
 import com.example.data.ActivityCompletionEntity
 import com.example.data.CycleLogEntity
@@ -103,7 +107,7 @@ import kotlin.math.sin
 
 private const val STRIP_DAYS_COUNT = 35
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CycleAlmanacSheet(
     settings: PaperfoldSettings,
@@ -123,42 +127,104 @@ fun CycleAlmanacSheet(
     activityCompletions: List<ActivityCompletionEntity> = emptyList(),
     regulationSessions: List<RegulationSessionEntity> = emptyList()
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val colors = PaperStudio.colors
+    val reducedMotion = LocalReducedMotion.current
+    val foldProgress = remember { Animatable(if (reducedMotion) 1f else 0.04f) }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = colors.cardstockPrimary,
-        contentColor = colors.inkPrimary,
-        dragHandle = {
-            Box(
-                modifier = Modifier
-                    .padding(top = 10.dp, bottom = 6.dp)
-                    .size(width = 44.dp, height = 4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(colors.antiqueBrass.copy(alpha = 0.55f))
+    LaunchedEffect(reducedMotion) {
+        if (reducedMotion) {
+            foldProgress.snapTo(1f)
+        } else {
+            foldProgress.snapTo(0.04f)
+            foldProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 620, easing = androidx.compose.animation.core.CubicBezierEasing(0.18f, 0.78f, 0.22f, 1f))
             )
         }
-    ) {
-        CycleAlmanacContent(
-            settings = settings,
-            cycleState = cycleState,
-            cycleLogs = cycleLogs,
-            dailyComfortLogs = dailyComfortLogs,
-            onDismiss = onDismiss,
-            onPeriodStartedToday = onPeriodStartedToday,
-            onPeriodEndedToday = onPeriodEndedToday,
-            onTogglePeriodDay = onTogglePeriodDay,
-            onSelectFlowLevel = onSelectFlowLevel,
-            onToggleComfortTag = onToggleComfortTag,
-            onSetManualSeasonOverride = onSetManualSeasonOverride,
-            onOpenGentleRestTicket = onOpenGentleRestTicket,
-            thoughtChecks = thoughtChecks,
-            thoughtRecords = thoughtRecords,
-            activityCompletions = activityCompletions,
-            regulationSessions = regulationSessions
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
         )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.93f)
+                .padding(horizontal = 10.dp)
+                .widthIn(max = 560.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            // Two offset paper leaves remain visible behind the main leaf, like a real folded card.
+            Surface(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = 9.dp, start = 5.dp, end = 5.dp),
+                shape = RoundedCornerShape(22.dp),
+                color = if (colors.isDark) Color(0xFF332A25) else Color(0xFFD8C9B4),
+                border = BorderStroke(0.8.dp, colors.antiqueBrass.copy(alpha = 0.38f)),
+                shadowElevation = 2.dp
+            ) {}
+            Surface(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = 4.dp, start = 2.dp, end = 2.dp),
+                shape = RoundedCornerShape(21.dp),
+                color = if (colors.isDark) Color(0xFF3A302A) else Color(0xFFE8DDCC),
+                border = BorderStroke(0.8.dp, colors.hairline.copy(alpha = 0.7f)),
+                shadowElevation = 4.dp
+            ) {}
+            Surface(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        val progress = foldProgress.value
+                        transformOrigin = TransformOrigin(0.5f, 0f)
+                        cameraDistance = 28f * density
+                        rotationX = if (reducedMotion) 0f else (1f - progress) * -68f
+                        scaleY = if (reducedMotion) 1f else 0.12f + progress * 0.88f
+                        alpha = if (reducedMotion) 1f else (0.35f + progress * 0.65f)
+                    },
+                shape = RoundedCornerShape(20.dp),
+                color = colors.cardstockPrimary,
+                border = BorderStroke(1.dp, colors.antiqueBrass.copy(alpha = 0.46f)),
+                shadowElevation = 12.dp
+            ) {
+                Box(Modifier.fillMaxSize()) {
+                    // A small washi hinge makes the top edge read as a physical fold.
+                    Box(
+                        Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 5.dp)
+                            .size(width = 52.dp, height = 9.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(colors.dustyRose.copy(alpha = if (colors.isDark) 0.34f else 0.48f))
+                    )
+                    CycleAlmanacContent(
+                        settings = settings,
+                        cycleState = cycleState,
+                        cycleLogs = cycleLogs,
+                        dailyComfortLogs = dailyComfortLogs,
+                        onDismiss = onDismiss,
+                        onPeriodStartedToday = onPeriodStartedToday,
+                        onPeriodEndedToday = onPeriodEndedToday,
+                        onTogglePeriodDay = onTogglePeriodDay,
+                        onSelectFlowLevel = onSelectFlowLevel,
+                        onToggleComfortTag = onToggleComfortTag,
+                        onSetManualSeasonOverride = onSetManualSeasonOverride,
+                        onOpenGentleRestTicket = onOpenGentleRestTicket,
+                        thoughtChecks = thoughtChecks,
+                        thoughtRecords = thoughtRecords,
+                        activityCompletions = activityCompletions,
+                        regulationSessions = regulationSessions,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
+        }
     }
 }
 
