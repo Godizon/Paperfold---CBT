@@ -1,15 +1,29 @@
 package com.example.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,6 +39,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Lock
@@ -34,16 +49,23 @@ import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,12 +74,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -65,15 +94,22 @@ import com.example.data.ActivityTicketEntity
 import com.example.data.KeepsakeNoteEntity
 import com.example.data.PaperfoldSettings
 import com.example.data.ThemeMode
+import com.example.data.cycle.CycleCalculator
+import com.example.data.cycle.CycleDateUtils
+import com.example.data.cycle.CycleState
 import com.example.ui.cards.IvoryBrassToggleSlider
 import com.example.ui.craft.BrassBrad
 import com.example.ui.craft.RubberInkStamp
 import com.example.ui.craft.paperElevationShadow
 import com.example.ui.craft.paperFiberGrain
+import com.example.ui.cycle.SeasonalAdaptationHelper
+import com.example.ui.motion.LocalReducedMotion
 import com.example.ui.motion.PaperHaptics
 import com.example.ui.theme.PaperStudio
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsDrawerScreen(
     settings: PaperfoldSettings,
@@ -83,16 +119,30 @@ fun SettingsDrawerScreen(
     onSetHaptics: (Boolean) -> Unit,
     onSetSoundEffects: (Boolean) -> Unit = {},
     onSetGentleMotion: (Boolean) -> Unit,
-    onSetShowPms: (Boolean) -> Unit,
+    onSetShowPms: (Boolean) -> Unit = {},
     onSetBreathCadence: (Int, Int, Int) -> Unit,
+    onSetUmmaasMode: (Boolean) -> Unit = {},
+    onSetUmmaasUserName: (String) -> Unit = {},
+    cycleState: CycleState = CycleState(),
+    onSetCycleMode: (Boolean) -> Unit = {},
+    onSetLastPeriodStartEpochDay: (Long) -> Unit = {},
+    onSetTypicalCycleLength: (Int) -> Unit = {},
+    onSetTypicalPeriodLength: (Int) -> Unit = {},
+    onSetIrregularCycleMode: (Boolean) -> Unit = {},
+    onSetAutoAdaptDesk: (Boolean) -> Unit = {},
+    onSetSubtleSeasonalTint: (Boolean) -> Unit = {},
+    onSetGentleUpcomingReminder: (Boolean) -> Unit = {},
+    onOpenAlmanac: () -> Unit = {},
     onAddCalmPhrase: (String, String) -> Unit,
     onDeleteCalmPhrase: (Long) -> Unit,
-    onAddCustomTicket: (String, Int?, String) -> Unit,
+    onAddCustomTicket: (String, Int?, String, String) -> Unit,
     onDeleteCustomTicket: (Long) -> Unit,
     onSetPin: (String?) -> Unit,
     onExportBackupJson: suspend () -> String,
     onImportBackupJson: (String) -> Unit,
     onToast: (String) -> Unit,
+    onReplayStartupCard: () -> Unit = {},
+    onReplayGuidedTour: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val colors = PaperStudio.colors
@@ -104,6 +154,20 @@ fun SettingsDrawerScreen(
     var showPhraseDialog by remember { mutableStateOf(false) }
     var showTicketDialog by remember { mutableStateOf(false) }
     var showPinDialog by remember { mutableStateOf(false) }
+    var showPeriodDatePicker by remember { mutableStateOf(false) }
+    var reminderPermissionDeniedNote by remember { mutableStateOf(false) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            reminderPermissionDeniedNote = false
+            onSetGentleUpcomingReminder(true)
+        } else {
+            reminderPermissionDeniedNote = true
+            onSetGentleUpcomingReminder(false)
+        }
+    }
 
     // Real offline SAF Backup / Restore launchers
     val exportLauncher = rememberLauncherForActivityResult(
@@ -149,7 +213,10 @@ fun SettingsDrawerScreen(
             )
     ) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize().imePadding(),
+            modifier = Modifier
+                .fillMaxSize()
+                .imePadding()
+                .testTag("settings_lazy_column"),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -236,21 +303,438 @@ fun SettingsDrawerScreen(
                         onCheckedChange = onSetGentleMotion,
                         testTag = "toggle_gentle_motion"
                     )
+                    Spacer(Modifier.height(4.dp))
+                    OutlinedButton(
+                        onClick = {
+                            PaperHaptics.softTick(view, settings.hapticsEnabled)
+                            onReplayStartupCard()
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, colors.antiqueBrass.copy(alpha = 0.55f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("settings_replay_card_button")
+                    ) {
+                        Text(
+                            text = "Replay dedication card",
+                            style = typo.bodyUi.copy(fontWeight = FontWeight.Medium),
+                            color = colors.inkPrimary
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            PaperHaptics.softTick(view, settings.hapticsEnabled)
+                            onReplayGuidedTour()
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, colors.sageLeafDeep.copy(alpha = 0.55f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("settings_replay_guide_button")
+                    ) {
+                        Text(
+                            text = "Replay guided tour",
+                            style = typo.bodyUi.copy(fontWeight = FontWeight.Medium),
+                            color = colors.inkPrimary
+                        )
+                    }
+                }
+            }
+
+            // Compartment 2b: Cycle Rhythm (Optional offline seasonal desk)
+            item {
+                val reducedMotion = LocalReducedMotion.current
+                DrawerKraftCompartment(label = "Cycle Rhythm") {
                     SettingToggleRow(
-                        title = "Show PMS context label",
-                        subtitle = "Gently display supportive cycle context on Desk & Steps",
-                        checked = settings.showPmsContext,
+                        title = "Cycle-aware desk",
+                        subtitle = "OFF keeps the exact classic desk.",
+                        checked = settings.cycleModeEnabled,
                         hapticsEnabled = settings.hapticsEnabled,
-                        onCheckedChange = onSetShowPms,
-                        testTag = "toggle_pms_context"
+                        onCheckedChange = onSetCycleMode,
+                        testTag = "toggle_cycle_mode"
                     )
+
+                    AnimatedVisibility(
+                        visible = settings.cycleModeEnabled,
+                        enter = if (reducedMotion) {
+                            fadeIn(animationSpec = androidx.compose.animation.core.tween(120))
+                        } else {
+                            expandVertically(
+                                animationSpec = androidx.compose.animation.core.spring(
+                                    dampingRatio = 0.72f,
+                                    stiffness = 170f
+                                )
+                            ) + fadeIn(animationSpec = androidx.compose.animation.core.tween(220))
+                        },
+                        exit = if (reducedMotion) {
+                            fadeOut(animationSpec = androidx.compose.animation.core.tween(120))
+                        } else {
+                            shrinkVertically() + fadeOut(animationSpec = androidx.compose.animation.core.tween(180))
+                        }
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = colors.cardstockSecondary.copy(alpha = if (colors.isDark) 0.36f else 0.52f),
+                            border = BorderStroke(0.9.dp, colors.antiqueBrass.copy(alpha = 0.38f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp)
+                                .testTag("cycle_rhythm_slip")
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                // Tappable cream date slip for Last period started
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = colors.cardstockPrimary,
+                                    border = BorderStroke(0.9.dp, colors.hairline),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .minimumInteractiveComponentSize()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable {
+                                            PaperHaptics.softTick(view, settings.hapticsEnabled)
+                                            showPeriodDatePicker = true
+                                        }
+                                        .testTag("cycle_last_period_button")
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.CalendarToday,
+                                                contentDescription = "Choose last period start date",
+                                                tint = colors.antiqueBrass,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Column {
+                                                Text(
+                                                    text = "Last period started",
+                                                    style = typo.bodyWarm.copy(fontSize = 13.5.sp, fontWeight = FontWeight.Medium),
+                                                    color = colors.inkPrimary
+                                                )
+                                                Text(
+                                                    text = CycleDateUtils.formatEpochDay(settings.lastPeriodStartEpochDay),
+                                                    style = typo.stampMono.copy(fontSize = 11.5.sp),
+                                                    color = colors.antiqueBrass
+                                                )
+                                            }
+                                        }
+                                        RubberInkStamp(
+                                            text = "Edit",
+                                            inkColor = colors.antiqueBrass,
+                                            rotationDegrees = -1.2f
+                                        )
+                                    }
+                                }
+
+                                CadenceRow(
+                                    label = "Typical cycle length",
+                                    value = settings.typicalCycleLength,
+                                    minVal = CycleCalculator.MIN_CYCLE_LENGTH,
+                                    maxVal = CycleCalculator.MAX_CYCLE_LENGTH,
+                                    unit = "d",
+                                    hapticsEnabled = settings.hapticsEnabled,
+                                    testTagPrefix = "cycle_length",
+                                    onChange = onSetTypicalCycleLength
+                                )
+                                CadenceRow(
+                                    label = "Typical period length",
+                                    value = settings.typicalPeriodLength,
+                                    minVal = CycleCalculator.MIN_PERIOD_LENGTH,
+                                    maxVal = CycleCalculator.MAX_PERIOD_LENGTH,
+                                    unit = "d",
+                                    hapticsEnabled = settings.hapticsEnabled,
+                                    testTagPrefix = "period_length",
+                                    onChange = onSetTypicalPeriodLength
+                                )
+
+                                if (cycleState.isEnabled && cycleState.cycleDay != null) {
+                                    Text(
+                                        text = if (settings.irregularCycleMode) {
+                                            "Today: Day ${cycleState.cycleDay} · Manual season active"
+                                        } else {
+                                            "Today: Day ${cycleState.cycleDay} · ${cycleState.season.displayName} (avg ${cycleState.avgCycleLength}d / ${cycleState.avgPeriodLength}d)"
+                                        },
+                                        style = typo.bodyUi.copy(fontSize = 11.5.sp, fontStyle = FontStyle.Italic),
+                                        color = colors.inkMuted
+                                    )
+                                }
+
+                                SettingToggleRow(
+                                    title = "Irregular cycle mode",
+                                    subtitle = "Hide predictions; pick your season manually",
+                                    checked = settings.irregularCycleMode,
+                                    hapticsEnabled = settings.hapticsEnabled,
+                                    onCheckedChange = onSetIrregularCycleMode,
+                                    testTag = "toggle_cycle_irregular"
+                                )
+                                SettingToggleRow(
+                                    title = "Auto-adapt Desk, Tickets & Breath",
+                                    subtitle = "Prioritize gentler cards & exhale on harder days",
+                                    checked = settings.autoAdaptDeskAndCards,
+                                    hapticsEnabled = settings.hapticsEnabled,
+                                    onCheckedChange = onSetAutoAdaptDesk,
+                                    testTag = "toggle_cycle_auto_adapt"
+                                )
+                                SettingToggleRow(
+                                    title = "Subtle seasonal desk tint",
+                                    subtitle = "Shift paper washes & pressed botanicals",
+                                    checked = settings.subtleSeasonalTint,
+                                    hapticsEnabled = settings.hapticsEnabled,
+                                    onCheckedChange = onSetSubtleSeasonalTint,
+                                    testTag = "toggle_cycle_seasonal_tint"
+                                )
+                                SettingToggleRow(
+                                    title = "Gentle upcoming reminder",
+                                    subtitle = "Local offline nudge before softer days",
+                                    checked = settings.gentleUpcomingReminder,
+                                    hapticsEnabled = settings.hapticsEnabled,
+                                    onCheckedChange = { enable ->
+                                        if (!enable) {
+                                            reminderPermissionDeniedNote = false
+                                            onSetGentleUpcomingReminder(false)
+                                        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                            ContextCompat.checkSelfPermission(
+                                                context,
+                                                Manifest.permission.POST_NOTIFICATIONS
+                                            ) != PackageManager.PERMISSION_GRANTED
+                                        ) {
+                                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        } else {
+                                            reminderPermissionDeniedNote = false
+                                            onSetGentleUpcomingReminder(true)
+                                        }
+                                    },
+                                    testTag = "toggle_cycle_reminder"
+                                )
+                                AnimatedVisibility(visible = reminderPermissionDeniedNote) {
+                                    Text(
+                                        text = "Notifications are off in system settings — you can allow them anytime to get a gentle nudge.",
+                                        style = typo.bodyUi.copy(
+                                            fontSize = 11.5.sp,
+                                            fontStyle = FontStyle.Italic,
+                                            lineHeight = 16.sp
+                                        ),
+                                        color = colors.inkSecondary,
+                                        modifier = Modifier
+                                            .padding(horizontal = 4.dp)
+                                            .testTag("reminder_permission_denied_note")
+                                    )
+                                }
+
+                                OutlinedButton(
+                                    onClick = {
+                                        PaperHaptics.softTick(view, settings.hapticsEnabled)
+                                        onOpenAlmanac()
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, colors.antiqueBrass.copy(alpha = 0.7f)),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp)
+                                        .testTag("settings_open_almanac_button")
+                                ) {
+                                    Text(
+                                        text = "Open Botanical Almanac",
+                                        style = typo.bodyUi.copy(fontWeight = FontWeight.Medium),
+                                        color = colors.inkPrimary
+                                    )
+                                }
+
+                                Text(
+                                    text = "A quiet comfort & mood rhythm guide — not a medical or contraception tracker. 100% offline.",
+                                    style = typo.bodyUi.copy(
+                                        fontSize = 11.5.sp,
+                                        fontStyle = FontStyle.Italic,
+                                        lineHeight = 16.sp
+                                    ),
+                                    color = colors.inkMuted
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
             // Compartment 3: Comfort & Personalization
             item {
+                val focusManager = LocalFocusManager.current
+                val nameFocusRequester = remember { FocusRequester() }
+                var ummaasDraft by remember(settings.ummaasUserName) { mutableStateOf(settings.ummaasUserName) }
+                var requestNameFocus by remember { mutableStateOf(false) }
+
+                LaunchedEffect(settings.ummaasModeEnabled, requestNameFocus) {
+                    if (settings.ummaasModeEnabled && requestNameFocus) {
+                        delay(180L)
+                        runCatching { nameFocusRequester.requestFocus() }
+                        requestNameFocus = false
+                    }
+                }
+
+                fun commitUmmaasName() {
+                    val cleaned = ummaasDraft.trim()
+                    ummaasDraft = cleaned
+                    onSetUmmaasUserName(cleaned)
+                    focusManager.clearFocus()
+                    PaperHaptics.softTick(view, settings.hapticsEnabled)
+                    if (cleaned.isNotEmpty()) {
+                        onToast("Greeting saved")
+                    } else {
+                        onToast("Add a name to turn on")
+                    }
+                }
+
                 DrawerKraftCompartment(label = "Comfort & Personalization") {
-                    Text("Breathing Rhythm (Card 04)", style = typo.bodyWarm.copy(fontWeight = FontWeight.SemiBold), color = colors.inkPrimary)
+                    SettingToggleRow(
+                        title = "Ummaas",
+                        subtitle = "Swap the greeting for something softer.",
+                        checked = settings.ummaasModeEnabled,
+                        hapticsEnabled = settings.hapticsEnabled,
+                        onCheckedChange = { enabled ->
+                            onSetUmmaasMode(enabled)
+                            if (enabled && settings.ummaasUserName.isBlank() && ummaasDraft.isBlank()) {
+                                requestNameFocus = true
+                            } else if (!enabled) {
+                                focusManager.clearFocus()
+                            }
+                        },
+                        testTag = "toggle_ummaas_mode"
+                    )
+
+                    val reducedMotion = LocalReducedMotion.current
+                    AnimatedVisibility(
+                        visible = settings.ummaasModeEnabled,
+                        enter = if (reducedMotion) {
+                            fadeIn(animationSpec = androidx.compose.animation.core.tween(120))
+                        } else {
+                            expandVertically(
+                                animationSpec = androidx.compose.animation.core.spring(
+                                    dampingRatio = 0.72f,
+                                    stiffness = 170f
+                                )
+                            ) + fadeIn(animationSpec = androidx.compose.animation.core.tween(220))
+                        },
+                        exit = if (reducedMotion) {
+                            fadeOut(animationSpec = androidx.compose.animation.core.tween(120))
+                        } else {
+                            shrinkVertically() + fadeOut(animationSpec = androidx.compose.animation.core.tween(180))
+                        }
+                    ) {
+                        val previewName = ummaasDraft.trim()
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = colors.dustyRose.copy(alpha = if (colors.isDark) 0.16f else 0.12f),
+                            border = BorderStroke(0.9.dp, colors.dustyRose.copy(alpha = 0.42f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp, bottom = 6.dp)
+                                .testTag("ummaas_name_slip")
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "What should I call you?",
+                                    style = typo.bodyWarm.copy(fontSize = 13.5.sp, fontWeight = FontWeight.Medium),
+                                    color = colors.inkPrimary
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(vertical = 4.dp)
+                                    ) {
+                                        Column {
+                                            Box(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+                                                if (ummaasDraft.isEmpty()) {
+                                                    Text(
+                                                        text = "Your name or nickname",
+                                                        style = typo.bodyUi.copy(fontSize = 14.sp),
+                                                        color = colors.inkMuted
+                                                    )
+                                                }
+                                                BasicTextField(
+                                                    value = ummaasDraft,
+                                                    onValueChange = { ummaasDraft = it.take(40) },
+                                                    singleLine = true,
+                                                    textStyle = typo.bodyUi.copy(
+                                                        fontSize = 14.5.sp,
+                                                        color = colors.inkPrimary
+                                                    ),
+                                                    cursorBrush = SolidColor(colors.waxOxbloodRose),
+                                                    keyboardOptions = KeyboardOptions(
+                                                        capitalization = KeyboardCapitalization.Words,
+                                                        imeAction = ImeAction.Done
+                                                    ),
+                                                    keyboardActions = KeyboardActions(
+                                                        onDone = { commitUmmaasName() }
+                                                    ),
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .focusRequester(nameFocusRequester)
+                                                        .testTag("ummaas_name_input")
+                                                )
+                                            }
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(1.dp)
+                                                    .background(colors.dustyRoseDeep.copy(alpha = 0.45f))
+                                            )
+                                        }
+                                    }
+                                    RubberInkStamp(
+                                        text = "Save",
+                                        inkColor = colors.waxOxbloodRose,
+                                        rotationDegrees = -1.5f,
+                                        onClick = { commitUmmaasName() },
+                                        modifier = Modifier.testTag("ummaas_name_save_button")
+                                    )
+                                }
+                                if (previewName.isNotEmpty()) {
+                                    Text(
+                                        text = "Preview: \"$UMMAAS_GREETING_PREFIX $previewName\"",
+                                        style = typo.bodyUi.copy(fontSize = 12.sp, fontStyle = FontStyle.Italic),
+                                        color = colors.inkMuted,
+                                        modifier = Modifier.testTag("ummaas_name_preview")
+                                    )
+                                } else {
+                                    Text(
+                                        text = "Add a name to turn on",
+                                        style = typo.bodyUi.copy(fontSize = 12.sp),
+                                        color = colors.dustyRoseDeep
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(4.dp))
+
+                    Text("Breathing Rhythm (Card 01)", style = typo.bodyWarm.copy(fontWeight = FontWeight.SemiBold), color = colors.inkPrimary)
                     CadenceRow("Inhale", settings.breathInhaleSec, hapticsEnabled = settings.hapticsEnabled) { next ->
                         onSetBreathCadence(next, settings.breathHoldSec, settings.breathExhaleSec)
                     }
@@ -269,7 +753,7 @@ fun SettingsDrawerScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Calm Phrases (Card 04)", style = typo.bodyWarm.copy(fontWeight = FontWeight.SemiBold), color = colors.inkPrimary)
+                        Text("Calm Phrases (Card 01)", style = typo.bodyWarm.copy(fontWeight = FontWeight.SemiBold), color = colors.inkPrimary)
                         IconButton(onClick = { showPhraseDialog = true }, modifier = Modifier.testTag("add_calm_phrase_button")) {
                             Icon(Icons.Outlined.Add, contentDescription = "Add calm phrase", tint = colors.dustyRoseDeep)
                         }
@@ -303,7 +787,7 @@ fun SettingsDrawerScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Custom Tickets (Card 03)", style = typo.bodyWarm.copy(fontWeight = FontWeight.SemiBold), color = colors.inkPrimary)
+                        Text("Custom Tickets (Card 02)", style = typo.bodyWarm.copy(fontWeight = FontWeight.SemiBold), color = colors.inkPrimary)
                         IconButton(onClick = { showTicketDialog = true }) {
                             Icon(Icons.Outlined.Add, contentDescription = "Add custom ticket", tint = colors.terracottaDeep)
                         }
@@ -453,6 +937,7 @@ fun SettingsDrawerScreen(
     if (showTicketDialog) {
         var title by remember { mutableStateOf("") }
         var mins by remember { mutableStateOf("") }
+        var selectedTags by remember { mutableStateOf(setOf("ANY")) }
         AlertDialog(
             onDismissRequest = { showTicketDialog = false },
             containerColor = colors.cardstockPrimary,
@@ -473,13 +958,58 @@ fun SettingsDrawerScreen(
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = colors.terracottaDeep, focusedTextColor = colors.inkPrimary, unfocusedTextColor = colors.inkPrimary)
                     )
+                    Text(
+                        text = "Best for (optional)",
+                        style = typo.stampMono.copy(fontSize = 9.sp, letterSpacing = 0.7.sp),
+                        color = colors.inkSecondary
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        SeasonalAdaptationHelper.ticketSeasonTags.forEach { (tag, label) ->
+                            val picked = tag in selectedTags
+                            Surface(
+                                onClick = {
+                                    PaperHaptics.softTick(view, settings.hapticsEnabled)
+                                    selectedTags = if (picked) {
+                                        (selectedTags - tag).ifEmpty { setOf("ANY") }
+                                    } else {
+                                        if (tag == "ANY") setOf("ANY") else (selectedTags - "ANY") + tag
+                                    }
+                                },
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (picked) colors.terracotta.copy(alpha = 0.22f) else colors.cardstockSecondary,
+                                border = BorderStroke(
+                                    0.9.dp,
+                                    if (picked) colors.terracottaDeep else colors.hairline
+                                ),
+                                modifier = Modifier.minimumInteractiveComponentSize()
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = typo.bodyUi.copy(
+                                        fontSize = 11.5.sp,
+                                        fontWeight = if (picked) FontWeight.SemiBold else FontWeight.Normal
+                                    ),
+                                    color = if (picked) colors.terracottaDeep else colors.inkSecondary,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                )
+                            }
+                        }
+                    }
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
                         if (title.isNotBlank()) {
-                            onAddCustomTicket(title, mins.toIntOrNull()?.takeIf { it > 0 }, "terracotta")
+                            onAddCustomTicket(
+                                title,
+                                mins.toIntOrNull()?.takeIf { it > 0 },
+                                "terracotta",
+                                SeasonalAdaptationHelper.formatTags(selectedTags)
+                            )
                             showTicketDialog = false
                         }
                     },
@@ -520,6 +1050,71 @@ fun SettingsDrawerScreen(
             },
             dismissButton = { TextButton(onClick = { showPinDialog = false }) { Text("Cancel", color = colors.inkSecondary) } }
         )
+    }
+
+    if (showPeriodDatePicker) {
+        val todayEpochDay = remember { CycleDateUtils.todayEpochDay() }
+        val todayUtcMillis = remember(todayEpochDay) { CycleDateUtils.epochDayToUtcPickerMillis(todayEpochDay) }
+        val initialUtcMillis = remember(settings.lastPeriodStartEpochDay, todayEpochDay) {
+            if (settings.lastPeriodStartEpochDay in 1L..todayEpochDay) {
+                CycleDateUtils.epochDayToUtcPickerMillis(settings.lastPeriodStartEpochDay)
+            } else {
+                todayUtcMillis
+            }
+        }
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = initialUtcMillis,
+            selectableDates = object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean =
+                    CycleDateUtils.utcPickerMillisToEpochDay(utcTimeMillis) <= todayEpochDay
+            }
+        )
+        DatePickerDialog(
+            onDismissRequest = { showPeriodDatePicker = false },
+            colors = DatePickerDefaults.colors(containerColor = colors.cardstockPrimary),
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val pickedMillis = datePickerState.selectedDateMillis
+                        if (pickedMillis != null) {
+                            val chosenDay = CycleDateUtils.utcPickerMillisToEpochDay(pickedMillis)
+                                .coerceAtMost(todayEpochDay)
+                            onSetLastPeriodStartEpochDay(chosenDay)
+                            PaperHaptics.softTick(view, settings.hapticsEnabled)
+                        }
+                        showPeriodDatePicker = false
+                    },
+                    modifier = Modifier.testTag("cycle_date_confirm_button")
+                ) {
+                    Text("Save", color = colors.antiqueBrass, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPeriodDatePicker = false }) {
+                    Text("Cancel", color = colors.inkSecondary)
+                }
+            }
+        ) {
+            DatePicker(
+                state = datePickerState,
+                colors = DatePickerDefaults.colors(
+                    containerColor = colors.cardstockPrimary,
+                    titleContentColor = colors.inkPrimary,
+                    headlineContentColor = colors.inkPrimary,
+                    weekdayContentColor = colors.inkMuted,
+                    subheadContentColor = colors.inkSecondary,
+                    yearContentColor = colors.inkPrimary,
+                    currentYearContentColor = colors.antiqueBrass,
+                    selectedYearContentColor = Color(0xFFFAF6F0),
+                    selectedYearContainerColor = colors.antiqueBrass,
+                    dayContentColor = colors.inkPrimary,
+                    selectedDayContentColor = Color(0xFFFAF6F0),
+                    selectedDayContainerColor = colors.antiqueBrass,
+                    todayContentColor = colors.antiqueBrass,
+                    todayDateBorderColor = colors.antiqueBrass
+                )
+            )
+        }
     }
 }
 
@@ -653,19 +1248,22 @@ private fun CadenceRow(
     value: Int,
     minVal: Int = 3,
     maxVal: Int = 6,
+    unit: String = "s",
     hapticsEnabled: Boolean = true,
+    testTagPrefix: String? = null,
     onChange: (Int) -> Unit
 ) {
     val colors = PaperStudio.colors
     val typo = PaperStudio.typography
     val view = LocalView.current
+    val unitLabel = if (unit == "d") "$value d" else "${value}$unit"
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(label, style = typo.bodyUi.copy(fontSize = 14.sp), color = colors.inkPrimary)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, style = typo.bodyUi.copy(fontSize = 14.sp), color = colors.inkPrimary, modifier = Modifier.weight(1f))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             IconButton(
                 onClick = {
                     if (value > minVal) {
@@ -673,14 +1271,16 @@ private fun CadenceRow(
                         onChange(value - 1)
                     }
                 },
-                enabled = value > minVal
+                enabled = value > minVal,
+                modifier = if (testTagPrefix != null) Modifier.testTag("${testTagPrefix}_dec") else Modifier
             ) {
                 Icon(Icons.Rounded.Remove, contentDescription = "Decrease $label", tint = colors.inkPrimary)
             }
             Text(
-                "${value}s",
+                text = unitLabel,
                 style = typo.stampMono.copy(fontSize = 13.sp),
-                color = colors.antiqueBrass
+                color = colors.antiqueBrass,
+                modifier = if (testTagPrefix != null) Modifier.testTag("${testTagPrefix}_value") else Modifier
             )
             IconButton(
                 onClick = {
@@ -689,7 +1289,8 @@ private fun CadenceRow(
                         onChange(value + 1)
                     }
                 },
-                enabled = value < maxVal
+                enabled = value < maxVal,
+                modifier = if (testTagPrefix != null) Modifier.testTag("${testTagPrefix}_inc") else Modifier
             ) {
                 Icon(Icons.Rounded.Add, contentDescription = "Increase $label", tint = colors.inkPrimary)
             }

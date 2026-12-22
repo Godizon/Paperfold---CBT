@@ -15,7 +15,8 @@ object PaperfoldDefaults {
             suggestedMinutes = 15,
             isCustom = false,
             isBuiltIn = true,
-            colorToken = "sage"
+            colorToken = "sage",
+            seasonTagsCsv = "ANY,PMS,FRESH_ENERGY"
         ),
         ActivityTicketEntity(
             title = "Listen to enjoyable music",
@@ -23,7 +24,8 @@ object PaperfoldDefaults {
             suggestedMinutes = null,
             isCustom = false,
             isBuiltIn = true,
-            colorToken = "slate"
+            colorToken = "slate",
+            seasonTagsCsv = "ANY,REST,LOW_ENERGY,PMS"
         ),
         ActivityTicketEntity(
             title = "Meet a friend",
@@ -31,7 +33,8 @@ object PaperfoldDefaults {
             suggestedMinutes = null,
             isCustom = false,
             isBuiltIn = true,
-            colorToken = "terracotta"
+            colorToken = "terracotta",
+            seasonTagsCsv = "SOCIAL,FRESH_ENERGY"
         ),
         ActivityTicketEntity(
             title = "Do something creative",
@@ -39,7 +42,8 @@ object PaperfoldDefaults {
             suggestedMinutes = null,
             isCustom = false,
             isBuiltIn = true,
-            colorToken = "rose"
+            colorToken = "rose",
+            seasonTagsCsv = "FRESH_ENERGY,ANY"
         ),
         ActivityTicketEntity(
             title = "Complete one small achievable task",
@@ -47,7 +51,35 @@ object PaperfoldDefaults {
             suggestedMinutes = null,
             isCustom = false,
             isBuiltIn = true,
-            colorToken = "brass"
+            colorToken = "brass",
+            seasonTagsCsv = "PMS,ANY"
+        ),
+        ActivityTicketEntity(
+            title = "Warm tea or hot water bottle",
+            iconKey = "tea",
+            suggestedMinutes = 10,
+            isCustom = false,
+            isBuiltIn = true,
+            colorToken = "rose",
+            seasonTagsCsv = "REST,LOW_ENERGY"
+        ),
+        ActivityTicketEntity(
+            title = "10 mins guilt-free rest",
+            iconKey = "tea",
+            suggestedMinutes = 10,
+            isCustom = false,
+            isBuiltIn = true,
+            colorToken = "rose",
+            seasonTagsCsv = "REST,LOW_ENERGY"
+        ),
+        ActivityTicketEntity(
+            title = "Sit on the balcony",
+            iconKey = "walk",
+            suggestedMinutes = 10,
+            isCustom = false,
+            isBuiltIn = true,
+            colorToken = "terracotta",
+            seasonTagsCsv = "REST,LOW_ENERGY,PMS"
         )
     )
 
@@ -56,6 +88,13 @@ object PaperfoldDefaults {
             category = CATEGORY_CALM_PHRASE,
             triggerTitle = "Primary pause note",
             body = "I'm feeling unusually overwhelmed right now. I need some time before discussing this.",
+            cardStyle = "rose",
+            isUnlocked = true
+        ),
+        KeepsakeNoteEntity(
+            category = CATEGORY_CALM_PHRASE,
+            triggerTitle = "Low-energy boundary",
+            body = "I'm low on energy and extra sensitive today. Let's pause and talk gently later.",
             cardStyle = "rose",
             isUnlocked = true
         ),
@@ -81,14 +120,16 @@ object PaperfoldDefaults {
             triggerTitle = "Open when you miss me",
             body = "Close your eyes for three quiet seconds and imagine a warm hug waiting right on the other side of today. Distance or busy hours never change how deeply you're loved. I'm always cheering for you.",
             cardStyle = "rose",
-            isUnlocked = false
+            isUnlocked = false,
+            preferredSeason = "REST_HEARTH"
         ),
         KeepsakeNoteEntity(
             category = CATEGORY_SECRET_LOVE_NOTE,
             triggerTitle = "Open on a tough PMS day",
             body = "Nothing is broken, and you don't have to carry the whole world today. If all you manage is drinking water, resting, or wrapping yourself in a blanket, that is genuinely enough. Be extraordinarily gentle with yourself.",
             cardStyle = "terracotta",
-            isUnlocked = false
+            isUnlocked = false,
+            preferredSeason = "SOFT_DUSK"
         ),
         KeepsakeNoteEntity(
             category = CATEGORY_SECRET_LOVE_NOTE,
@@ -138,16 +179,50 @@ class PaperfoldRepository(private val db: PaperfoldDatabase) {
         db.keepsakeNoteDao().observeByCategory(PaperfoldDefaults.CATEGORY_CALM_PHRASE)
     val secretNotes: Flow<List<KeepsakeNoteEntity>> =
         db.keepsakeNoteDao().observeByCategory(PaperfoldDefaults.CATEGORY_SECRET_LOVE_NOTE)
+    val cycleLogs: Flow<List<CycleLogEntity>> = db.cycleLogDao().observeAll()
+    val dailyComfortLogs: Flow<List<DailyComfortLogEntity>> = db.dailyComfortLogDao().observeAll()
 
     suspend fun ensureSeeded() {
-        if (db.activityTicketDao().count() == 0) {
+        val existingTickets = db.activityTicketDao().getAllSnapshot()
+        if (existingTickets.isEmpty()) {
             db.activityTicketDao().insertAll(PaperfoldDefaults.builtInTickets)
+        } else {
+            val byTitle = existingTickets.associateBy { it.title.lowercase() }
+            val missing = PaperfoldDefaults.builtInTickets.filter { it.title.lowercase() !in byTitle }
+            if (missing.isNotEmpty()) {
+                db.activityTicketDao().insertAll(missing)
+            }
+            // Gently backfill seasonal tags on legacy built-in tickets without touching custom ones
+            PaperfoldDefaults.builtInTickets.forEach { seed ->
+                val current = byTitle[seed.title.lowercase()]
+                if (current != null && current.isBuiltIn && current.seasonTagsCsv == "ANY" && seed.seasonTagsCsv != "ANY") {
+                    db.activityTicketDao().insert(current.copy(seasonTagsCsv = seed.seasonTagsCsv))
+                }
+            }
         }
-        if (db.keepsakeNoteDao().countByCategory(PaperfoldDefaults.CATEGORY_CALM_PHRASE) == 0) {
-            db.keepsakeNoteDao().insertAll(PaperfoldDefaults.builtInCalmPhrases)
+
+        val existingNotes = db.keepsakeNoteDao().getAllSnapshot()
+        val existingCalmBodies = existingNotes
+            .filter { it.category == PaperfoldDefaults.CATEGORY_CALM_PHRASE }
+            .map { it.body }
+            .toSet()
+        val missingCalm = PaperfoldDefaults.builtInCalmPhrases.filter { it.body !in existingCalmBodies }
+        if (missingCalm.isNotEmpty()) {
+            db.keepsakeNoteDao().insertAll(missingCalm)
         }
         if (db.keepsakeNoteDao().countByCategory(PaperfoldDefaults.CATEGORY_SECRET_LOVE_NOTE) == 0) {
             db.keepsakeNoteDao().insertAll(PaperfoldDefaults.builtInSecretNotes)
+        } else {
+            // Backfill optional preferredSeason gently without touching unlock state or text
+            val secretSeedsByTitle = PaperfoldDefaults.builtInSecretNotes.associateBy { it.triggerTitle }
+            existingNotes
+                .filter { it.category == PaperfoldDefaults.CATEGORY_SECRET_LOVE_NOTE && it.preferredSeason == null }
+                .forEach { note ->
+                    val seedSeason = secretSeedsByTitle[note.triggerTitle]?.preferredSeason
+                    if (seedSeason != null) {
+                        db.keepsakeNoteDao().update(note.copy(preferredSeason = seedSeason))
+                    }
+                }
         }
     }
 
@@ -161,7 +236,12 @@ class PaperfoldRepository(private val db: PaperfoldDatabase) {
 
     suspend fun deleteThoughtRecord(id: Long) = db.thoughtRecordDao().deleteById(id)
 
-    suspend fun addCustomTicket(title: String, suggestedMinutes: Int?, colorToken: String = "terracotta") {
+    suspend fun addCustomTicket(
+        title: String,
+        suggestedMinutes: Int?,
+        colorToken: String = "terracotta",
+        seasonTagsCsv: String = "ANY"
+    ) {
         db.activityTicketDao().insert(
             ActivityTicketEntity(
                 title = title.trim(),
@@ -169,12 +249,38 @@ class PaperfoldRepository(private val db: PaperfoldDatabase) {
                 suggestedMinutes = suggestedMinutes,
                 isCustom = true,
                 isBuiltIn = false,
-                colorToken = colorToken
+                colorToken = colorToken,
+                seasonTagsCsv = seasonTagsCsv.ifBlank { "ANY" }
             )
         )
     }
 
     suspend fun deleteTicket(id: Long) = db.activityTicketDao().deleteById(id)
+
+    suspend fun recordPeriodStart(startEpochDay: Long) {
+        val existing = db.cycleLogDao().getAllSnapshot()
+        if (existing.any { it.startEpochDay == startEpochDay }) return
+        db.cycleLogDao().insert(
+            CycleLogEntity(startEpochDay = startEpochDay, endEpochDay = null, isActive = true)
+        )
+    }
+
+    suspend fun saveCycleLog(entity: CycleLogEntity): Long = db.cycleLogDao().insert(entity)
+
+    suspend fun replaceCycleLogs(logs: List<CycleLogEntity>) {
+        db.cycleLogDao().clearAll()
+        if (logs.isNotEmpty()) {
+            db.cycleLogDao().insertAll(logs)
+        }
+    }
+
+    suspend fun deleteCycleLog(id: Long) = db.cycleLogDao().deleteById(id)
+
+    suspend fun getDailyComfortLog(epochDay: Long): DailyComfortLogEntity? =
+        db.dailyComfortLogDao().getByDay(epochDay)
+
+    suspend fun upsertDailyComfortLog(entity: DailyComfortLogEntity) =
+        db.dailyComfortLogDao().upsert(entity)
 
     suspend fun saveActivityCompletion(entity: ActivityCompletionEntity): Long =
         db.activityCompletionDao().insert(entity)
@@ -206,10 +312,10 @@ class PaperfoldRepository(private val db: PaperfoldDatabase) {
         }
     }
 
-    suspend fun exportBackupJson(): String {
+    suspend fun exportBackupJson(cycleSettings: PaperfoldSettings? = null): String {
         val root = JSONObject()
         root.put("app", "Paperfold")
-        root.put("version", 1)
+        root.put("version", 2)
         root.put("exportedAt", System.currentTimeMillis())
 
         val checksArr = JSONArray()
@@ -223,6 +329,8 @@ class PaperfoldRepository(private val db: PaperfoldDatabase) {
                 put("necessarilyTrue", it.necessarilyTrue)
                 put("necessarilyTrueNote", it.necessarilyTrueNote ?: "")
                 put("alternativeThought", it.alternativeThought)
+                if (it.cycleDay != null) put("cycleDay", it.cycleDay)
+                if (!it.cycleSeason.isNullOrBlank()) put("cycleSeason", it.cycleSeason)
             })
         }
         root.put("thoughtChecks", checksArr)
@@ -239,6 +347,8 @@ class PaperfoldRepository(private val db: PaperfoldDatabase) {
                 put("evidenceAgainstJson", it.evidenceAgainstJson)
                 put("balancedThought", it.balancedThought)
                 put("newIntensity", it.newIntensity)
+                if (it.cycleDay != null) put("cycleDay", it.cycleDay)
+                if (!it.cycleSeason.isNullOrBlank()) put("cycleSeason", it.cycleSeason)
             })
         }
         root.put("thoughtRecords", recordsArr)
@@ -253,6 +363,8 @@ class PaperfoldRepository(private val db: PaperfoldDatabase) {
                 put("moodBefore", it.moodBefore ?: "")
                 put("moodAfter", it.moodAfter ?: "")
                 put("flowerStickerKey", it.flowerStickerKey)
+                if (it.cycleDay != null) put("cycleDay", it.cycleDay)
+                if (!it.cycleSeason.isNullOrBlank()) put("cycleSeason", it.cycleSeason)
             })
         }
         root.put("activityCompletions", completionsArr)
@@ -267,6 +379,8 @@ class PaperfoldRepository(private val db: PaperfoldDatabase) {
                 put("parkedDecisionNote", it.parkedDecisionNote ?: "")
                 put("parkedUntilAt", it.parkedUntilAt ?: 0L)
                 put("outcome", it.outcome)
+                if (it.cycleDay != null) put("cycleDay", it.cycleDay)
+                if (!it.cycleSeason.isNullOrBlank()) put("cycleSeason", it.cycleSeason)
             })
         }
         root.put("regulationSessions", sessionsArr)
@@ -277,14 +391,52 @@ class PaperfoldRepository(private val db: PaperfoldDatabase) {
                 put("title", it.title)
                 put("suggestedMinutes", it.suggestedMinutes ?: -1)
                 put("colorToken", it.colorToken)
+                put("seasonTagsCsv", it.seasonTagsCsv)
             })
         }
         root.put("customTickets", customTicketsArr)
 
+        val cycleLogsArr = JSONArray()
+        db.cycleLogDao().getAllSnapshot().forEach {
+            cycleLogsArr.put(JSONObject().apply {
+                put("startEpochDay", it.startEpochDay)
+                if (it.endEpochDay != null) put("endEpochDay", it.endEpochDay)
+                put("isActive", it.isActive)
+            })
+        }
+        root.put("cycleLogs", cycleLogsArr)
+
+        val comfortLogsArr = JSONArray()
+        db.dailyComfortLogDao().getAllSnapshot().forEach {
+            comfortLogsArr.put(JSONObject().apply {
+                put("epochDay", it.epochDay)
+                put("flowLevel", it.flowLevel ?: "")
+                put("comfortTagsCsv", it.comfortTagsCsv)
+                put("manualSeasonOverride", it.manualSeasonOverride ?: "")
+            })
+        }
+        root.put("dailyComfortLogs", comfortLogsArr)
+
+        if (cycleSettings != null) {
+            root.put("cycleSettings", JSONObject().apply {
+                put("cycleModeEnabled", cycleSettings.cycleModeEnabled)
+                put("lastPeriodStartEpochDay", cycleSettings.lastPeriodStartEpochDay)
+                put("typicalCycleLength", cycleSettings.typicalCycleLength)
+                put("typicalPeriodLength", cycleSettings.typicalPeriodLength)
+                put("irregularCycleMode", cycleSettings.irregularCycleMode)
+                put("autoAdaptDeskAndCards", cycleSettings.autoAdaptDeskAndCards)
+                put("subtleSeasonalTint", cycleSettings.subtleSeasonalTint)
+                put("gentleUpcomingReminder", cycleSettings.gentleUpcomingReminder)
+            })
+        }
+
         return root.toString(2)
     }
 
-    suspend fun importBackupJson(rawJson: String): Int {
+    suspend fun importBackupJson(
+        rawJson: String,
+        onRestoreCycleSettings: (suspend (JSONObject) -> Unit)? = null
+    ): Int {
         val root = JSONObject(rawJson)
         var count = 0
 
@@ -300,7 +452,9 @@ class PaperfoldRepository(private val db: PaperfoldDatabase) {
                         assumptionNote = o.optString("assumptionNote").ifBlank { null },
                         necessarilyTrue = o.optString("necessarilyTrue", "Unsure"),
                         necessarilyTrueNote = o.optString("necessarilyTrueNote").ifBlank { null },
-                        alternativeThought = o.optString("alternativeThought")
+                        alternativeThought = o.optString("alternativeThought"),
+                        cycleDay = if (o.has("cycleDay")) o.optInt("cycleDay").takeIf { it > 0 } else null,
+                        cycleSeason = o.optString("cycleSeason").ifBlank { null }
                     )
                 )
                 count++
@@ -320,7 +474,9 @@ class PaperfoldRepository(private val db: PaperfoldDatabase) {
                         evidenceForJson = o.optString("evidenceForJson", "[]"),
                         evidenceAgainstJson = o.optString("evidenceAgainstJson", "[]"),
                         balancedThought = o.optString("balancedThought"),
-                        newIntensity = o.optInt("newIntensity", 5).coerceIn(1, 10)
+                        newIntensity = o.optInt("newIntensity", 5).coerceIn(1, 10),
+                        cycleDay = if (o.has("cycleDay")) o.optInt("cycleDay").takeIf { it > 0 } else null,
+                        cycleSeason = o.optString("cycleSeason").ifBlank { null }
                     )
                 )
                 count++
@@ -338,7 +494,9 @@ class PaperfoldRepository(private val db: PaperfoldDatabase) {
                         specificTaskNote = o.optString("specificTaskNote").ifBlank { null },
                         moodBefore = o.optString("moodBefore").ifBlank { null },
                         moodAfter = o.optString("moodAfter").ifBlank { null },
-                        flowerStickerKey = o.optString("flowerStickerKey", "daisy")
+                        flowerStickerKey = o.optString("flowerStickerKey", "daisy"),
+                        cycleDay = if (o.has("cycleDay")) o.optInt("cycleDay").takeIf { it > 0 } else null,
+                        cycleSeason = o.optString("cycleSeason").ifBlank { null }
                     )
                 )
                 count++
@@ -356,7 +514,9 @@ class PaperfoldRepository(private val db: PaperfoldDatabase) {
                         phraseUsed = o.optString("phraseUsed").ifBlank { null },
                         parkedDecisionNote = o.optString("parkedDecisionNote").ifBlank { null },
                         parkedUntilAt = o.optLong("parkedUntilAt", 0L).takeIf { it > 0L },
-                        outcome = o.optString("outcome", "Calmer")
+                        outcome = o.optString("outcome", "Calmer"),
+                        cycleDay = if (o.has("cycleDay")) o.optInt("cycleDay").takeIf { it > 0 } else null,
+                        cycleSeason = o.optString("cycleSeason").ifBlank { null }
                     )
                 )
                 count++
@@ -369,10 +529,55 @@ class PaperfoldRepository(private val db: PaperfoldDatabase) {
                 val title = o.optString("title")
                 if (title.isNotBlank()) {
                     val mins = o.optInt("suggestedMinutes", -1).takeIf { it > 0 }
-                    addCustomTicket(title, mins, o.optString("colorToken", "terracotta"))
+                    addCustomTicket(
+                        title = title,
+                        suggestedMinutes = mins,
+                        colorToken = o.optString("colorToken", "terracotta"),
+                        seasonTagsCsv = o.optString("seasonTagsCsv", "ANY").ifBlank { "ANY" }
+                    )
                     count++
                 }
             }
+        }
+
+        root.optJSONArray("cycleLogs")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val startDay = o.optLong("startEpochDay", 0L)
+                if (startDay > 0L) {
+                    val endDay = if (o.has("endEpochDay")) o.optLong("endEpochDay", 0L).takeIf { it >= startDay } else null
+                    db.cycleLogDao().insert(
+                        CycleLogEntity(
+                            startEpochDay = startDay,
+                            endEpochDay = endDay,
+                            isActive = o.optBoolean("isActive", endDay == null)
+                        )
+                    )
+                    count++
+                }
+            }
+        }
+
+        root.optJSONArray("dailyComfortLogs")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val day = o.optLong("epochDay", 0L)
+                if (day > 0L) {
+                    db.dailyComfortLogDao().upsert(
+                        DailyComfortLogEntity(
+                            epochDay = day,
+                            flowLevel = o.optString("flowLevel").ifBlank { null },
+                            comfortTagsCsv = o.optString("comfortTagsCsv"),
+                            manualSeasonOverride = o.optString("manualSeasonOverride").ifBlank { null }
+                        )
+                    )
+                    count++
+                }
+            }
+        }
+
+        root.optJSONObject("cycleSettings")?.let { obj ->
+            onRestoreCycleSettings?.invoke(obj)
         }
 
         return count

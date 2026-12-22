@@ -123,3 +123,48 @@ interface KeepsakeNoteDao {
     @Query("DELETE FROM keepsake_notes WHERE id = :id")
     suspend fun deleteById(id: Long)
 }
+
+@Dao
+interface CycleLogDao {
+    @Query("SELECT * FROM cycle_logs ORDER BY startEpochDay DESC")
+    fun observeAll(): Flow<List<CycleLogEntity>>
+
+    @Query("SELECT * FROM cycle_logs ORDER BY startEpochDay DESC")
+    suspend fun getAllSnapshot(): List<CycleLogEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(entity: CycleLogEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(entities: List<CycleLogEntity>)
+
+    @Update
+    suspend fun update(entity: CycleLogEntity)
+
+    @Query("DELETE FROM cycle_logs WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM cycle_logs WHERE startEpochDay = :startEpochDay")
+    suspend fun deleteByStartEpochDay(startEpochDay: Long)
+
+    @Query("DELETE FROM cycle_logs")
+    suspend fun clearAll()
+}
+
+@Dao
+interface DailyComfortLogDao {
+    @Query("SELECT * FROM daily_comfort_logs ORDER BY epochDay DESC")
+    fun observeAll(): Flow<List<DailyComfortLogEntity>>
+
+    @Query("SELECT * FROM daily_comfort_logs ORDER BY epochDay DESC")
+    suspend fun getAllSnapshot(): List<DailyComfortLogEntity>
+
+    @Query("SELECT * FROM daily_comfort_logs WHERE epochDay = :epochDay LIMIT 1")
+    suspend fun getByDay(epochDay: Long): DailyComfortLogEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: DailyComfortLogEntity)
+
+    @Query("DELETE FROM daily_comfort_logs WHERE epochDay = :epochDay")
+    suspend fun deleteByDay(epochDay: Long)
+}

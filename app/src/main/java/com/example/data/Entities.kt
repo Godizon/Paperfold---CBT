@@ -13,7 +13,9 @@ data class ThoughtCheckEntity(
     val assumptionNote: String? = null,
     val necessarilyTrue: String, // "Yes" | "Maybe" | "Unsure" | "No"
     val necessarilyTrueNote: String? = null,
-    val alternativeThought: String
+    val alternativeThought: String,
+    val cycleDay: Int? = null,
+    val cycleSeason: String? = null
 )
 
 @Entity(tableName = "thought_records")
@@ -28,7 +30,9 @@ data class ThoughtRecordEntity(
     val evidenceAgainstJson: String,    // JSON array of short bullet slips
     val balancedThought: String,
     val newIntensity: Int,              // 1..10
-    val isExample: Boolean = false
+    val isExample: Boolean = false,
+    val cycleDay: Int? = null,
+    val cycleSeason: String? = null
 )
 
 @Entity(tableName = "activity_tickets")
@@ -39,7 +43,8 @@ data class ActivityTicketEntity(
     val suggestedMinutes: Int? = null,
     val isCustom: Boolean = false,
     val isBuiltIn: Boolean = true,
-    val colorToken: String = "terracotta"
+    val colorToken: String = "terracotta",
+    val seasonTagsCsv: String = "ANY"
 )
 
 @Entity(tableName = "activity_completions")
@@ -51,7 +56,9 @@ data class ActivityCompletionEntity(
     val specificTaskNote: String? = null,
     val moodBefore: String? = null,     // "Low" | "Meh" | "Okay"
     val moodAfter: String? = null,      // "Lighter" | "Same" | "Glad I tried"
-    val flowerStickerKey: String
+    val flowerStickerKey: String,
+    val cycleDay: Int? = null,
+    val cycleSeason: String? = null
 )
 
 @Entity(tableName = "regulation_sessions")
@@ -63,7 +70,9 @@ data class RegulationSessionEntity(
     val phraseUsed: String? = null,
     val parkedDecisionNote: String? = null,
     val parkedUntilAt: Long? = null,
-    val outcome: String = "Calmer"      // "Calmer" | "NeededMoreTime" | "MovedToRecord"
+    val outcome: String = "Calmer",     // "Calmer" | "NeededMoreTime" | "MovedToRecord"
+    val cycleDay: Int? = null,
+    val cycleSeason: String? = null
 )
 
 @Entity(tableName = "keepsake_notes")
@@ -73,5 +82,22 @@ data class KeepsakeNoteEntity(
     val triggerTitle: String,
     val body: String,
     val cardStyle: String = "rose",     // "rose" | "sage" | "slate" | "terracotta"
-    val isUnlocked: Boolean = false
+    val isUnlocked: Boolean = false,
+    val preferredSeason: String? = null // Optional CycleSeason.name for warm desk whisper
+)
+
+@Entity(tableName = "cycle_logs")
+data class CycleLogEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val startEpochDay: Long,
+    val endEpochDay: Long? = null,
+    val isActive: Boolean = true
+)
+
+@Entity(tableName = "daily_comfort_logs")
+data class DailyComfortLogEntity(
+    @PrimaryKey val epochDay: Long,
+    val flowLevel: String? = null,          // "LIGHT" | "MEDIUM" | "HEAVY" | "SPOTTING"
+    val comfortTagsCsv: String = "",
+    val manualSeasonOverride: String? = null // CycleSeason.name
 )

@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -61,13 +62,18 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -89,6 +95,10 @@ import androidx.compose.ui.zIndex
 import com.example.data.ActivityCompletionEntity
 import com.example.data.ActivityTicketEntity
 import com.example.data.PaperfoldSettings
+import com.example.data.computeRemainingTimerSeconds
+import com.example.data.cycle.CycleSeason
+import com.example.data.cycle.CycleState
+import com.example.ui.cycle.SeasonalAdaptationHelper
 import com.example.ui.cards.BrassPocketWatchDial
 import com.example.ui.cards.CustomBlankTicket
 import com.example.ui.cards.DieCutKraftPocket
@@ -102,6 +112,7 @@ import com.example.ui.craft.RubberInkStamp
 import com.example.ui.craft.WashiTapeStrip
 import com.example.ui.craft.paperElevationShadow
 import com.example.ui.craft.paperFiberGrain
+import com.example.ui.motion.LocalPaperSoundPlayer
 import com.example.ui.motion.LocalReducedMotion
 import com.example.ui.motion.PaperHaptics
 import com.example.ui.motion.PaperMotionSpecs
@@ -116,13 +127,20 @@ import kotlin.random.Random
 fun Exercise3PocketDeckScreen(
     settings: PaperfoldSettings,
     tickets: List<ActivityTicketEntity>,
+    cycleState: CycleState = CycleState(),
     onBack: () -> Unit,
-    onAddCustomTicket: (title: String, minutes: Int?, colorToken: String) -> Unit,
-    onSaveCompletion: (ActivityCompletionEntity) -> Unit
+    onAddCustomTicket: (title: String, minutes: Int?, colorToken: String, seasonTagsCsv: String) -> Unit,
+    onSaveCompletion: (ActivityCompletionEntity) -> Unit,
+    onSaveActiveTimer: (ticketId: Long, totalSec: Int, remainingSec: Int, endElapsedMs: Long, endEpochMs: Long) -> Unit = { _, _, _, _, _ -> },
+    onClearActiveTimer: () -> Unit = {},
+    preselectRestTicket: Boolean = false,
+    onConsumePreselectRestTicket: () -> Unit = {}
 ) {
     val colors = PaperStudio.colors
     val typo = PaperStudio.typography
     val view = LocalView.current
+    val sound = LocalPaperSoundPlayer.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val reducedMotion = LocalReducedMotion.current
     val scope = rememberCoroutineScope()
     val cameraDistance = rememberCameraDistancePx()
@@ -141,6 +159,47 @@ fun Exercise3PocketDeckScreen(
     var isRiffling by remember { mutableStateOf(false) }
     var riffleIndex by remember { mutableIntStateOf(-1) }
 
+    // Seasonal ticket filter + Pocket Riffle transition state
+    val hasSeasonFilter = cycleState.isEnabled && cycleState.season != CycleSeason.CLASSIC
+    var filterBySeason by remember(cycleState.isEnabled, settings.autoAdaptDeskAndCards) {
+        mutableStateOf(cycleState.isEnabled && settings.autoAdaptDeskAndCards)
+    }
+    val seasonTickets = remember(tickets, cycleState.isEnabled, cycleState.season, cycleState.isLateLutealPms) {
+        if (cycleState.isEnabled) {
+            SeasonalAdaptationHelper.filterTicketsForSeason(
+                tickets = tickets,
+                season = cycleState.season,
+                isLateLutealPms = cycleState.isLateLutealPms
+            )
+        } else {
+            tickets
+        }
+    }
+    val targetDisplayedTickets = if (hasSeasonFilter && filterBySeason) seasonTickets else tickets
+    var displayedTickets by remember { mutableStateOf(targetDisplayedTickets) }
+    var shownFilterBySeason by remember { mutableStateOf(filterBySeason) }
+    var riffleDip by remember { mutableStateOf(false) }
+    var riffleGeneration by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(filterBySeason, targetDisplayedTickets, reducedMotion) {
+        if (shownFilterBySeason != filterBySeason) {
+            shownFilterBySeason = filterBySeason
+            if (!reducedMotion) {
+                PaperHaptics.softTick(view, settings.hapticsEnabled)
+                riffleDip = true
+                delay(120L)
+                displayedTickets = targetDisplayedTickets
+                riffleGeneration++
+                riffleDip = false
+            } else {
+                displayedTickets = targetDisplayedTickets
+                riffleGeneration++
+            }
+        } else {
+            displayedTickets = targetDisplayedTickets
+        }
+    }
+
     // Staggered fan-out entry flag
     var fanEntered by remember { mutableStateOf(reducedMotion) }
     LaunchedEffect(reducedMotion) {
@@ -150,10 +209,109 @@ fun Exercise3PocketDeckScreen(
         }
     }
 
-    // Timer state for tickets with suggested minutes (e.g., 15-min walk)
+    // Deadline-backed timer state (immune to screen lock, Doze, backgrounding, and process death)
     var timerRunning by remember { mutableStateOf(false) }
     var totalSeconds by remember { mutableIntStateOf(15 * 60) }
     var remainingSeconds by remember { mutableIntStateOf(15 * 60) }
+    var timerEndElapsedMs by remember { mutableLongStateOf(0L) }
+    var timerEndEpochMs by remember { mutableLongStateOf(0L) }
+    var restoredPersistedTimer by remember { mutableStateOf(false) }
+
+    fun syncTimerFromClock() {
+        if (!timerRunning) return
+        val next = computeRemainingTimerSeconds(
+            endElapsedMs = timerEndElapsedMs,
+            endEpochMs = timerEndEpochMs,
+            nowElapsedMs = SystemClock.elapsedRealtime(),
+            nowEpochMs = System.currentTimeMillis()
+        )
+        remainingSeconds = next
+        if (next == 0) {
+            timerRunning = false
+            timerEndElapsedMs = 0L
+            timerEndEpochMs = 0L
+            onClearActiveTimer()
+            PaperHaptics.waxCrack(view, settings.hapticsEnabled)
+            sound.playSoftTick()
+        }
+    }
+
+    fun toggleTimer(ticket: ActivityTicketEntity) {
+        PaperHaptics.softTick(view, settings.hapticsEnabled)
+        if (timerRunning) {
+            // Pause: snapshot exact remaining seconds from real clock first
+            val currentRemaining = computeRemainingTimerSeconds(
+                endElapsedMs = timerEndElapsedMs,
+                endEpochMs = timerEndEpochMs,
+                nowElapsedMs = SystemClock.elapsedRealtime(),
+                nowEpochMs = System.currentTimeMillis()
+            )
+            timerRunning = false
+            timerEndElapsedMs = 0L
+            timerEndEpochMs = 0L
+            remainingSeconds = currentRemaining
+            if (currentRemaining > 0) {
+                onSaveActiveTimer(ticket.id, totalSeconds, currentRemaining, 0L, 0L)
+            } else {
+                onClearActiveTimer()
+            }
+        } else {
+            val baseRemaining = if (remainingSeconds > 0) remainingSeconds else totalSeconds
+            val nowElapsed = SystemClock.elapsedRealtime()
+            val nowEpoch = System.currentTimeMillis()
+            val endElapsed = nowElapsed + baseRemaining * 1000L
+            val endEpoch = nowEpoch + baseRemaining * 1000L
+            remainingSeconds = baseRemaining
+            timerEndElapsedMs = endElapsed
+            timerEndEpochMs = endEpoch
+            timerRunning = true
+            onSaveActiveTimer(ticket.id, totalSeconds, baseRemaining, endElapsed, endEpoch)
+        }
+    }
+
+    fun resetTimer() {
+        timerRunning = false
+        timerEndElapsedMs = 0L
+        timerEndEpochMs = 0L
+        remainingSeconds = totalSeconds
+        onClearActiveTimer()
+    }
+
+    // Preselect a cozy rest ticket when opened from the Botanical Almanac gentle suggestion slip
+    LaunchedEffect(preselectRestTicket, tickets) {
+        if (!preselectRestTicket) return@LaunchedEffect
+        val keywords = listOf("balcony", "warm", "tea", "chai", "drink", "rest", "blanket", "music")
+        val match = keywords.firstNotNullOfOrNull { kw ->
+            tickets.firstOrNull { it.title.contains(kw, ignoreCase = true) }
+        }
+        selectedTicket = match ?: ActivityTicketEntity(
+            id = -999L,
+            title = "Sit on the balcony · Warm drink",
+            iconKey = "tea",
+            suggestedMinutes = 10,
+            isCustom = false,
+            isBuiltIn = false,
+            colorToken = "rose",
+            seasonTagsCsv = "REST_HEARTH,SOFT_DUSK"
+        )
+        totalSeconds = ((selectedTicket?.suggestedMinutes ?: 10) * 60).coerceAtLeast(60)
+        remainingSeconds = totalSeconds
+        onConsumePreselectRestTicket()
+    }
+
+    // Re-open the ticket owning a persisted active/paused timer on fresh entry
+    LaunchedEffect(settings.settingsLoaded, settings.activeTimerTicketId, tickets) {
+        if (restoredPersistedTimer || !settings.settingsLoaded || tickets.isEmpty()) return@LaunchedEffect
+        restoredPersistedTimer = true
+        if (settings.hasActiveTimer && selectedTicket == null) {
+            val match = tickets.firstOrNull { it.id == settings.activeTimerTicketId }
+            if (match != null) {
+                selectedTicket = match
+            } else {
+                onClearActiveTimer()
+            }
+        }
+    }
 
     BackHandler {
         if (selectedTicket != null && !stubTorn) {
@@ -164,25 +322,83 @@ fun Exercise3PocketDeckScreen(
     }
 
     LaunchedEffect(selectedTicket) {
-        timerRunning = false
-        val secs = (selectedTicket?.suggestedMinutes ?: 15) * 60
-        totalSeconds = secs
-        remainingSeconds = secs
+        val active = selectedTicket
         stubTorn = false
         savedDone = false
         moodAfter = null
         smallTaskNote = ""
         earnedFlower = listOf("daisy", "lavender", "rose", "eucalyptus").random()
+
+        if (active == null) return@LaunchedEffect
+
+        val defaultSecs = (active.suggestedMinutes ?: 15) * 60
+        if (settings.activeTimerTicketId == active.id && settings.activeTimerTotalSec > 0) {
+            totalSeconds = settings.activeTimerTotalSec
+            if (settings.isActiveTimerRunning) {
+                val nowElapsed = SystemClock.elapsedRealtime()
+                val nowEpoch = System.currentTimeMillis()
+                val rem = computeRemainingTimerSeconds(
+                    endElapsedMs = settings.activeTimerEndElapsedMs,
+                    endEpochMs = settings.activeTimerEndEpochMs,
+                    nowElapsedMs = nowElapsed,
+                    nowEpochMs = nowEpoch
+                )
+                remainingSeconds = rem
+                if (rem > 0) {
+                    timerEndElapsedMs = settings.activeTimerEndElapsedMs
+                    timerEndEpochMs = settings.activeTimerEndEpochMs
+                    timerRunning = true
+                } else {
+                    timerRunning = false
+                    timerEndElapsedMs = 0L
+                    timerEndEpochMs = 0L
+                    onClearActiveTimer()
+                }
+            } else {
+                timerRunning = false
+                timerEndElapsedMs = 0L
+                timerEndEpochMs = 0L
+                remainingSeconds = settings.activeTimerRemainingSec.coerceIn(0, settings.activeTimerTotalSec)
+            }
+        } else {
+            timerRunning = false
+            timerEndElapsedMs = 0L
+            timerEndEpochMs = 0L
+            totalSeconds = defaultSecs
+            remainingSeconds = defaultSecs
+        }
     }
 
-    LaunchedEffect(timerRunning, remainingSeconds) {
-        if (timerRunning && remainingSeconds > 0) {
-            delay(1000L)
-            remainingSeconds--
-            if (remainingSeconds == 0) {
-                timerRunning = false
-                PaperHaptics.waxCrack(view, settings.hapticsEnabled)
+    // Immediate clock resync whenever the user unlocks the phone or resumes the app
+    DisposableEffect(lifecycleOwner, timerRunning, timerEndElapsedMs, timerEndEpochMs) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                syncTimerFromClock()
             }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    // Zero-drift deadline tick loop aligned to whole-second boundaries
+    LaunchedEffect(timerRunning, timerEndElapsedMs, timerEndEpochMs) {
+        if (!timerRunning) return@LaunchedEffect
+        while (timerRunning) {
+            syncTimerFromClock()
+            if (!timerRunning) break
+            val nowElapsed = SystemClock.elapsedRealtime()
+            val nowEpoch = System.currentTimeMillis()
+            val remainingMs = when {
+                timerEndElapsedMs > 0L && timerEndEpochMs > 0L -> {
+                    val monoDelta = timerEndElapsedMs - nowElapsed
+                    val wallDelta = timerEndEpochMs - nowEpoch
+                    if (kotlin.math.abs(monoDelta - wallDelta) <= 5_000L) monoDelta else wallDelta
+                }
+                timerEndElapsedMs > 0L -> timerEndElapsedMs - nowElapsed
+                else -> timerEndEpochMs - nowEpoch
+            }
+            val sleepMs = (remainingMs % 1000L).let { if (it <= 0L) 1000L else it }.coerceIn(50L, 1000L)
+            delay(sleepMs)
         }
     }
 
@@ -192,11 +408,12 @@ fun Exercise3PocketDeckScreen(
     }
 
     fun triggerPickOneForMe() {
-        if (tickets.isEmpty() || isRiffling) return
-        val fanList = tickets.take(5)
+        val pool = displayedTickets.ifEmpty { tickets }
+        if (pool.isEmpty() || isRiffling) return
+        val fanList = pool.take(5)
         if (reducedMotion) {
             PaperHaptics.claspClick(view, settings.hapticsEnabled)
-            openTicket(tickets[Random.nextInt(tickets.size)], viaShuffle = false)
+            openTicket(pool[Random.nextInt(pool.size)], viaShuffle = false)
             return
         }
         isRiffling = true
@@ -211,7 +428,7 @@ fun Exercise3PocketDeckScreen(
             riffleIndex = -1
             isRiffling = false
             PaperHaptics.claspClick(view, settings.hapticsEnabled)
-            openTicket(tickets[Random.nextInt(tickets.size)], viaShuffle = true)
+            openTicket(pool[Random.nextInt(pool.size)], viaShuffle = true)
         }
     }
 
@@ -241,7 +458,7 @@ fun Exercise3PocketDeckScreen(
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 RubberInkStamp(
-                    text = "Card 03 · Ticket Pocket",
+                    text = "Card 02 · Ticket Pocket",
                     inkColor = colors.terracottaDeep,
                     rotationDegrees = 0f
                 )
@@ -272,12 +489,23 @@ fun Exercise3PocketDeckScreen(
                 .widthIn(max = 600.dp)
                 .paperElevationShadow(elevationDp = 2.dp, shape = RoundedCornerShape(14.dp))
         ) {
-            Text(
-                text = if (settings.showPmsContext) {
+            val contextCopy = when {
+                cycleState.isEnabled && settings.autoAdaptDeskAndCards -> when {
+                    cycleState.season == CycleSeason.REST_HEARTH ->
+                        "Rest days deserve zero rush. Pick something warm and gentle, or just breathe."
+                    cycleState.season == CycleSeason.SOFT_DUSK || cycleState.isLateLutealPms ->
+                        "During softer dusk days, reduced motivation and pulling back are common. Let's pick one gentle step."
+                    cycleState.season == CycleSeason.FRESH_SHEET || cycleState.season == CycleSeason.FULL_BLOOM ->
+                        "Clearer energy today — pick a light creative step or something social at your own pace."
+                    else -> "On low-energy days, waiting to feel ready can keep us stuck. One tiny step is enough."
+                }
+                settings.showPmsContext ->
                     "During PMS, reduced motivation and pulling back are common. Let's pick one gentle step to break the cycle."
-                } else {
+                else ->
                     "On low-energy days, waiting to feel ready can keep us stuck. One tiny step is enough."
-                },
+            }
+            Text(
+                text = contextCopy,
                 style = typo.bodyWarm.copy(fontStyle = FontStyle.Italic, fontSize = 14.sp, lineHeight = 20.sp),
                 color = colors.inkSecondary,
                 textAlign = TextAlign.Center,
@@ -359,8 +587,77 @@ fun Exercise3PocketDeckScreen(
                         }
                     }
 
-                    val fannedTickets = tickets.take(5)
-                    val extraTickets = if (tickets.size > 5) tickets.drop(5) else emptyList()
+                    if (hasSeasonFilter) {
+                        val seasonLabel = SeasonalAdaptationHelper.seasonFilterLabel(
+                            cycleState.season,
+                            cycleState.isLateLutealPms
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = colors.cardstockSecondary.copy(alpha = 0.88f),
+                            border = BorderStroke(0.9.dp, colors.antiqueBrass.copy(alpha = 0.42f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Surface(
+                                    onClick = { filterBySeason = true },
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = if (filterBySeason) colors.cardstockPrimary else Color.Transparent,
+                                    border = if (filterBySeason) BorderStroke(0.8.dp, colors.terracotta.copy(alpha = 0.5f)) else null,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("ex3_filter_season")
+                                ) {
+                                    Text(
+                                        text = "$seasonLabel (${seasonTickets.size})",
+                                        style = typo.stampMono.copy(
+                                            fontSize = 9.5.sp,
+                                            fontWeight = if (filterBySeason) FontWeight.Bold else FontWeight.Normal,
+                                            letterSpacing = 0.4.sp
+                                        ),
+                                        color = if (filterBySeason) colors.terracottaDeep else colors.inkSecondary,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)
+                                    )
+                                }
+                                Surface(
+                                    onClick = { filterBySeason = false },
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = if (!filterBySeason) colors.cardstockPrimary else Color.Transparent,
+                                    border = if (!filterBySeason) BorderStroke(0.8.dp, colors.terracotta.copy(alpha = 0.5f)) else null,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("ex3_filter_all")
+                                ) {
+                                    Text(
+                                        text = "All (${tickets.size})",
+                                        style = typo.stampMono.copy(
+                                            fontSize = 9.5.sp,
+                                            fontWeight = if (!filterBySeason) FontWeight.Bold else FontWeight.Normal,
+                                            letterSpacing = 0.4.sp
+                                        ),
+                                        color = if (!filterBySeason) colors.terracottaDeep else colors.inkSecondary,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    val fannedTickets = displayedTickets.take(5)
+                    val extraTickets = if (displayedTickets.size > 5) displayedTickets.drop(5) else emptyList()
                     val fanAngles = listOf(-8f, -3f, 0f, 4f, 8f)
                     val fanYOffsets = listOf(18f, 6f, 0f, 6f, 18f)
 
@@ -384,11 +681,12 @@ fun Exercise3PocketDeckScreen(
                                     val isRiffleHop = isRiffling && riffleIndex == idx
 
                                     val entryLift by animateFloatAsState(
-                                        targetValue = if (fanEntered) 0f else 48f,
-                                        animationSpec = spring(
-                                            dampingRatio = 0.68f,
-                                            stiffness = 165f
-                                        ),
+                                        targetValue = if (fanEntered && !riffleDip) 0f else if (riffleDip) 36f else 48f,
+                                        animationSpec = if (riffleDip) {
+                                            tween(durationMillis = 120)
+                                        } else {
+                                            spring(dampingRatio = 0.68f, stiffness = 165f)
+                                        },
                                         label = "ticket_entry_$idx"
                                     )
                                     val riffleY by animateFloatAsState(
@@ -402,8 +700,8 @@ fun Exercise3PocketDeckScreen(
                                         label = "ticket_riffle_rot_$idx"
                                     )
 
-                                    var staggeredReady by remember { mutableStateOf(reducedMotion) }
-                                    LaunchedEffect(fanEntered, reducedMotion) {
+                                    var staggeredReady by remember(riffleGeneration) { mutableStateOf(reducedMotion) }
+                                    LaunchedEffect(fanEntered, riffleGeneration, reducedMotion) {
                                         if (fanEntered && !reducedMotion) {
                                             delay(idx * 45L)
                                             staggeredReady = true
@@ -641,14 +939,8 @@ fun Exercise3PocketDeckScreen(
                                     totalSeconds = totalSeconds,
                                     isRunning = timerRunning,
                                     accent = ticketAccent,
-                                    onToggle = {
-                                        PaperHaptics.softTick(view, settings.hapticsEnabled)
-                                        timerRunning = !timerRunning
-                                    },
-                                    onReset = {
-                                        timerRunning = false
-                                        remainingSeconds = totalSeconds
-                                    }
+                                    onToggle = { toggleTimer(active) },
+                                    onReset = { resetTimer() }
                                 )
                                 else -> Box(
                                     modifier = Modifier
@@ -745,14 +1037,8 @@ fun Exercise3PocketDeckScreen(
                                     totalSeconds = totalSeconds,
                                     isRunning = timerRunning,
                                     accent = ticketAccent,
-                                    onToggle = {
-                                        PaperHaptics.softTick(view, settings.hapticsEnabled)
-                                        timerRunning = !timerRunning
-                                    },
-                                    onReset = {
-                                        timerRunning = false
-                                        remainingSeconds = totalSeconds
-                                    }
+                                    onToggle = { toggleTimer(active) },
+                                    onReset = { resetTimer() }
                                 )
                             }
 
@@ -761,7 +1047,15 @@ fun Exercise3PocketDeckScreen(
                                 isTorn = stubTorn,
                                 accent = ticketAccent,
                                 hapticsEnabled = settings.hapticsEnabled,
-                                onTorn = { stubTorn = true },
+                                onTorn = {
+                                    stubTorn = true
+                                    if (settings.activeTimerTicketId == active.id || timerRunning) {
+                                        timerRunning = false
+                                        timerEndElapsedMs = 0L
+                                        timerEndEpochMs = 0L
+                                        onClearActiveTimer()
+                                    }
+                                },
                                 testTag = "ex3_tear_stub"
                             )
 
@@ -857,6 +1151,7 @@ fun Exercise3PocketDeckScreen(
     if (showCustomDialog) {
         var title by remember { mutableStateOf("") }
         var minutesText by remember { mutableStateOf("") }
+        var selectedTags by remember { mutableStateOf(setOf("ANY")) }
         ModalBottomSheet(
             onDismissRequest = { showCustomDialog = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -917,6 +1212,50 @@ fun Exercise3PocketDeckScreen(
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "Best for (optional)",
+                        style = typo.stampMono.copy(fontSize = 9.sp, letterSpacing = 0.8.sp),
+                        color = colors.inkSecondary
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        SeasonalAdaptationHelper.ticketSeasonTags.forEach { (tag, label) ->
+                            val picked = tag in selectedTags
+                            Surface(
+                                onClick = {
+                                    PaperHaptics.softTick(view, settings.hapticsEnabled)
+                                    selectedTags = if (picked) {
+                                        (selectedTags - tag).ifEmpty { setOf("ANY") }
+                                    } else {
+                                        if (tag == "ANY") setOf("ANY") else (selectedTags - "ANY") + tag
+                                    }
+                                },
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (picked) colors.terracotta.copy(alpha = 0.22f) else colors.cardstockSecondary,
+                                border = BorderStroke(
+                                    0.9.dp,
+                                    if (picked) colors.terracottaDeep else colors.hairline
+                                ),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("ex3_custom_tag_$tag")
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = typo.bodyUi.copy(
+                                        fontSize = 12.sp,
+                                        fontWeight = if (picked) FontWeight.SemiBold else FontWeight.Normal
+                                    ),
+                                    color = if (picked) colors.terracottaDeep else colors.inkSecondary,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                )
+                            }
+                        }
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(
                         onClick = { showCustomDialog = false },
@@ -928,7 +1267,12 @@ fun Exercise3PocketDeckScreen(
                         onClick = {
                             if (title.isNotBlank()) {
                                 PaperHaptics.claspClick(view, settings.hapticsEnabled)
-                                onAddCustomTicket(title.trim(), minutesText.toIntOrNull()?.takeIf { it > 0 }, "terracotta")
+                                onAddCustomTicket(
+                                    title.trim(),
+                                    minutesText.toIntOrNull()?.takeIf { it > 0 },
+                                    "terracotta",
+                                    SeasonalAdaptationHelper.formatTags(selectedTags)
+                                )
                                 showCustomDialog = false
                             }
                         },

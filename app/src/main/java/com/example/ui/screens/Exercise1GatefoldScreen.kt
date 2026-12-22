@@ -75,7 +75,9 @@ fun Exercise1GatefoldScreen(
     settings: PaperfoldSettings,
     tilt: TiltState,
     onBack: () -> Unit,
-    onSave: (ThoughtCheckEntity, Boolean) -> Unit
+    onSave: (ThoughtCheckEntity, Boolean) -> Unit,
+    onTakeBreather: () -> Unit = {},
+    onCrumpleToss: () -> Unit = {}
 ) {
     BackHandler { onBack() }
 
@@ -169,7 +171,7 @@ fun Exercise1GatefoldScreen(
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back to Desk", tint = colors.inkPrimary)
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    RubberInkStamp(text = "Card 01 · Gatefold", inkColor = colors.sageLeafDeep, rotationDegrees = 0f)
+                    RubberInkStamp(text = "Card 03 · Gatefold", inkColor = colors.sageLeafDeep, rotationDegrees = 0f)
                     Spacer(Modifier.height(2.dp))
                     Text("Pause & Check", style = typo.cardCover, color = colors.inkPrimary)
                 }
@@ -328,14 +330,13 @@ fun Exercise1GatefoldScreen(
             // Save & Go Deeper Actions (only once unfolded)
             if (isOpen && !isClosing) {
                 Spacer(modifier = Modifier.height(16.dp))
-                val canSave = situation.isNotBlank() || automaticThought.isNotBlank() || alternativeThought.isNotBlank()
+                val hasText = situation.isNotBlank() || automaticThought.isNotBlank() || alternativeThought.isNotBlank()
                 Column(
                     modifier = Modifier.fillMaxWidth().widthIn(max = 600.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Button(
                         onClick = { triggerSaveAndClose() },
-                        enabled = canSave,
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = colors.waxBotanicalSage,
@@ -345,7 +346,10 @@ fun Exercise1GatefoldScreen(
                     ) {
                         Icon(Icons.Rounded.BookmarkBorder, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Tuck Away / Save", style = typo.bodyUi.copy(fontWeight = FontWeight.SemiBold))
+                        Text(
+                            if (hasText) "Tuck Away / Save" else "Save draft / skip for now",
+                            style = typo.bodyUi.copy(fontWeight = FontWeight.SemiBold)
+                        )
                     }
 
                     OutlinedButton(
@@ -361,6 +365,53 @@ fun Exercise1GatefoldScreen(
                         )
                         Spacer(Modifier.width(6.dp))
                         Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = colors.inkPrimary, modifier = Modifier.size(18.dp))
+                    }
+
+                    // Friendly escape hatch so overthinking stops immediately
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = colors.cardstockSecondary.copy(alpha = 0.72f),
+                        border = BorderStroke(0.8.dp, colors.hairline),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Too tired to analyze this?",
+                                style = typo.handwrittenAccent.copy(fontSize = 19.sp),
+                                color = colors.inkSecondary
+                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                OutlinedButton(
+                                    onClick = {
+                                        PaperHaptics.softTick(view, settings.hapticsEnabled)
+                                        onTakeBreather()
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, colors.dustyRose),
+                                    modifier = Modifier.weight(1f).height(48.dp).testTag("ex1_escape_breathe")
+                                ) {
+                                    Text("Take a breather", maxLines = 1, color = colors.inkPrimary, fontSize = 12.5.sp)
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        PaperHaptics.softTick(view, settings.hapticsEnabled)
+                                        onCrumpleToss()
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, colors.terracotta),
+                                    modifier = Modifier.weight(1f).height(48.dp).testTag("ex1_escape_toss")
+                                ) {
+                                    Text("Crumple & toss", maxLines = 1, color = colors.inkPrimary, fontSize = 12.5.sp)
+                                }
+                            }
+                        }
                     }
                 }
             }

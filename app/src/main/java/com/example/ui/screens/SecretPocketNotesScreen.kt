@@ -66,6 +66,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.data.KeepsakeNoteEntity
 import com.example.data.PaperfoldSettings
+import com.example.data.cycle.CycleSeason
+import com.example.data.cycle.CycleState
 import com.example.ui.craft.BotanicalKind
 import com.example.ui.craft.DeckledEdgeShape
 import com.example.ui.craft.PressedBotanical
@@ -87,8 +89,10 @@ import kotlin.math.sin
 fun SecretPocketNotesScreen(
     settings: PaperfoldSettings,
     notes: List<KeepsakeNoteEntity>,
+    cycleState: CycleState = CycleState(),
     onUnlockNote: (KeepsakeNoteEntity) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onReplayStartupCard: () -> Unit = {}
 ) {
     val colors = PaperStudio.colors
     val typo = PaperStudio.typography
@@ -246,11 +250,27 @@ fun SecretPocketNotesScreen(
                                             }
                                         )
                                         Column(modifier = Modifier.weight(1f)) {
-                                            RubberInkStamp(
-                                                text = if (entry.isUnlocked) "Opened" else "Unopened",
-                                                inkColor = if (entry.isUnlocked) colors.inkMuted else accent,
-                                                rotationDegrees = 0f
-                                            )
+                                            val matchesSeason = cycleState.isEnabled &&
+                                                cycleState.season != CycleSeason.CLASSIC &&
+                                                entry.preferredSeason == cycleState.season.name
+                                            Row(
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                RubberInkStamp(
+                                                    text = if (entry.isUnlocked) "Opened" else "Unopened",
+                                                    inkColor = if (entry.isUnlocked) colors.inkMuted else accent,
+                                                    rotationDegrees = 0f
+                                                )
+                                                if (matchesSeason) {
+                                                    Text(
+                                                        text = "For today's season",
+                                                        style = typo.stampMono.copy(fontSize = 8.5.sp, letterSpacing = 0.5.sp),
+                                                        color = colors.antiqueBrass,
+                                                        modifier = Modifier.testTag("secret_note_season_whisper_${entry.id}")
+                                                    )
+                                                }
+                                            }
                                             Spacer(Modifier.height(4.dp))
                                             Text(
                                                 text = entry.triggerTitle,
@@ -371,6 +391,23 @@ fun SecretPocketNotesScreen(
                     }
                 }
             }
+
+            Spacer(Modifier.height(16.dp))
+
+            Text(
+                text = "Replay opening card",
+                style = typo.stampMono.copy(fontSize = 10.sp, letterSpacing = 1.6.sp),
+                color = colors.antiqueBrass,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .border(1.dp, colors.antiqueBrass.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                    .testTag("secret_replay_card_button")
+                    .clickable {
+                        PaperHaptics.softTick(view, settings.hapticsEnabled)
+                        onReplayStartupCard()
+                    }
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+            )
 
             Spacer(Modifier.height(28.dp))
         }

@@ -10,10 +10,12 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import com.example.R
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Lightweight, 100% offline SoundPool wrapper for handcrafted stationery foley
- * and soft breathing chimes. Releases native resources cleanly in onDispose.
+ * and soft breathing chimes. Thread-safe and releases native resources cleanly in onDispose.
  */
 class PaperSoundPlayer internal constructor(
     private val soundPool: SoundPool?,
@@ -25,13 +27,16 @@ class PaperSoundPlayer internal constructor(
     private val softTickId: Int = 0,
     private val breathInId: Int = 0,
     private val breathOutId: Int = 0,
-    private val loadedIds: MutableSet<Int> = mutableSetOf()
+    private val loadedIds: MutableSet<Int> = ConcurrentHashMap.newKeySet()
 ) {
+    private val released = AtomicBoolean(false)
+
     private fun play(sampleId: Int, volume: Float, rate: Float = 1f) {
-        if (!enabled || sampleId == 0 || soundPool == null) return
+        val pool = soundPool ?: return
+        if (!enabled || released.get() || sampleId == 0) return
         if (sampleId !in loadedIds) return
         val v = volume.coerceIn(0f, 1f)
-        soundPool.play(sampleId, v, v, 1, 0, rate)
+        runCatching { pool.play(sampleId, v, v, 1, 0, rate) }
     }
 
     fun playPaperFold(volume: Float = 0.72f) = play(paperFoldId, volume)
@@ -43,37 +48,41 @@ class PaperSoundPlayer internal constructor(
     fun playBreathOut(volume: Float = 0.44f) = play(breathOutId, volume)
 
     internal fun release() {
-        soundPool?.release()
+        if (released.compareAndSet(false, true)) {
+            runCatching { soundPool?.release() }
+        }
     }
 
     companion object {
         val NoOp = PaperSoundPlayer(soundPool = null, enabled = false)
 
         internal fun create(context: Context, enabled: Boolean): PaperSoundPlayer {
-            val attrs = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .build()
-            val pool = SoundPool.Builder()
-                .setMaxStreams(4)
-                .setAudioAttributes(attrs)
-                .build()
-            val loaded = mutableSetOf<Int>()
-            pool.setOnLoadCompleteListener { _, sampleId, status ->
-                if (status == 0) loaded.add(sampleId)
-            }
-            return PaperSoundPlayer(
-                soundPool = pool,
-                enabled = enabled,
-                paperFoldId = pool.load(context, R.raw.paper_fold, 1),
-                waxCrackId = pool.load(context, R.raw.wax_crack, 1),
-                paperTearId = pool.load(context, R.raw.paper_tear, 1),
-                brassClaspId = pool.load(context, R.raw.brass_clasp, 1),
-                softTickId = pool.load(context, R.raw.soft_tick, 1),
-                breathInId = pool.load(context, R.raw.breath_chime_in, 1),
-                breathOutId = pool.load(context, R.raw.breath_chime_out, 1),
-                loadedIds = loaded
-            )
+            return runCatching {
+                val attrs = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+                val pool = SoundPool.Builder()
+                    .setMaxStreams(4)
+                    .setAudioAttributes(attrs)
+                    .build()
+                val loaded = ConcurrentHashMap.newKeySet<Int>()
+                pool.setOnLoadCompleteListener { _, sampleId, status ->
+                    if (status == 0) loaded.add(sampleId)
+                }
+                PaperSoundPlayer(
+                    soundPool = pool,
+                    enabled = enabled,
+                    paperFoldId = pool.load(context, R.raw.paper_fold, 1),
+                    waxCrackId = pool.load(context, R.raw.wax_crack, 1),
+                    paperTearId = pool.load(context, R.raw.paper_tear, 1),
+                    brassClaspId = pool.load(context, R.raw.brass_clasp, 1),
+                    softTickId = pool.load(context, R.raw.soft_tick, 1),
+                    breathInId = pool.load(context, R.raw.breath_chime_in, 1),
+                    breathOutId = pool.load(context, R.raw.breath_chime_out, 1),
+                    loadedIds = loaded
+                )
+            }.getOrElse { NoOp }
         }
     }
 }

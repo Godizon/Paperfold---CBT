@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [
@@ -12,9 +14,11 @@ import androidx.room.RoomDatabase
         ActivityTicketEntity::class,
         ActivityCompletionEntity::class,
         RegulationSessionEntity::class,
-        KeepsakeNoteEntity::class
+        KeepsakeNoteEntity::class,
+        CycleLogEntity::class,
+        DailyComfortLogEntity::class
     ],
-    version = 1,
+    version = 3,
     exportSchema = false
 )
 abstract class PaperfoldDatabase : RoomDatabase() {
@@ -24,10 +28,52 @@ abstract class PaperfoldDatabase : RoomDatabase() {
     abstract fun activityCompletionDao(): ActivityCompletionDao
     abstract fun regulationSessionDao(): RegulationSessionDao
     abstract fun keepsakeNoteDao(): KeepsakeNoteDao
+    abstract fun cycleLogDao(): CycleLogDao
+    abstract fun dailyComfortLogDao(): DailyComfortLogDao
 
     companion object {
         @Volatile
         private var INSTANCE: PaperfoldDatabase? = null
+
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `cycle_logs` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `startEpochDay` INTEGER NOT NULL,
+                        `endEpochDay` INTEGER,
+                        `isActive` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `daily_comfort_logs` (
+                        `epochDay` INTEGER PRIMARY KEY NOT NULL,
+                        `flowLevel` TEXT,
+                        `comfortTagsCsv` TEXT NOT NULL,
+                        `manualSeasonOverride` TEXT
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("ALTER TABLE `thought_records` ADD COLUMN `cycleDay` INTEGER")
+                db.execSQL("ALTER TABLE `thought_records` ADD COLUMN `cycleSeason` TEXT")
+                db.execSQL("ALTER TABLE `regulation_sessions` ADD COLUMN `cycleDay` INTEGER")
+                db.execSQL("ALTER TABLE `regulation_sessions` ADD COLUMN `cycleSeason` TEXT")
+                db.execSQL("ALTER TABLE `activity_tickets` ADD COLUMN `seasonTagsCsv` TEXT NOT NULL DEFAULT 'ANY'")
+            }
+        }
+
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `thought_checks` ADD COLUMN `cycleDay` INTEGER")
+                db.execSQL("ALTER TABLE `thought_checks` ADD COLUMN `cycleSeason` TEXT")
+                db.execSQL("ALTER TABLE `activity_completions` ADD COLUMN `cycleDay` INTEGER")
+                db.execSQL("ALTER TABLE `activity_completions` ADD COLUMN `cycleSeason` TEXT")
+                db.execSQL("ALTER TABLE `keepsake_notes` ADD COLUMN `preferredSeason` TEXT")
+            }
+        }
 
         fun getInstance(context: Context): PaperfoldDatabase {
             return INSTANCE ?: synchronized(this) {
@@ -35,7 +81,9 @@ abstract class PaperfoldDatabase : RoomDatabase() {
                     context.applicationContext,
                     PaperfoldDatabase::class.java,
                     "paperfold_keepsake.db"
-                ).build()
+                )
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .build()
                 INSTANCE = instance
                 instance
             }

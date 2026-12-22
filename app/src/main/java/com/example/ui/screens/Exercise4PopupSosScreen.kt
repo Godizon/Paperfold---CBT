@@ -83,6 +83,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.data.KeepsakeNoteEntity
 import com.example.data.PaperfoldSettings
 import com.example.data.RegulationSessionEntity
+import com.example.data.cycle.CycleState
+import com.example.ui.cycle.SeasonalAdaptationHelper
 import com.example.ui.AppDestination
 import com.example.ui.cards.BrassClaspVaultEnvelope
 import com.example.ui.cards.FullScreenSilentNoteDialog
@@ -111,9 +113,11 @@ private const val DEFAULT_CALM_PHRASE =
 fun Exercise4PopupSosScreen(
     settings: PaperfoldSettings,
     calmPhrases: List<KeepsakeNoteEntity>,
+    cycleState: CycleState = CycleState(),
     onBack: () -> Unit,
     onToast: (String) -> Unit,
-    onComplete: (RegulationSessionEntity, AppDestination) -> Unit
+    onComplete: (RegulationSessionEntity, AppDestination) -> Unit,
+    onOpenCrumpleToss: () -> Unit = {}
 ) {
     val colors = PaperStudio.colors
     val typo = PaperStudio.typography
@@ -157,14 +161,35 @@ fun Exercise4PopupSosScreen(
     var step by remember { mutableIntStateOf(0) } // 0..4
     val stepTitles = listOf("Pause", "Breathe", "Name", "Hold", "Return")
 
-    val availablePhrases = remember(calmPhrases) {
-        if (calmPhrases.isEmpty()) listOf(DEFAULT_CALM_PHRASE)
-        else calmPhrases.map { it.body }
+    val orderedPhrases = remember(calmPhrases, cycleState.isEnabled, cycleState.season, cycleState.isLateLutealPms, settings.autoAdaptDeskAndCards) {
+        if (cycleState.isEnabled && settings.autoAdaptDeskAndCards) {
+            SeasonalAdaptationHelper.sortCalmPhrasesForSeason(
+                phrases = calmPhrases,
+                season = cycleState.season,
+                isLateLutealPms = cycleState.isLateLutealPms
+            )
+        } else {
+            calmPhrases
+        }
+    }
+    val availablePhrases = remember(orderedPhrases) {
+        if (orderedPhrases.isEmpty()) listOf(DEFAULT_CALM_PHRASE)
+        else orderedPhrases.map { it.body }
     }
     var phraseIndex by remember { mutableIntStateOf(0) }
     val activePhrase = availablePhrases[phraseIndex.coerceIn(0, availablePhrases.lastIndex)]
     var showFullScreenSlip by remember { mutableStateOf(false) }
     var justCopied by remember { mutableStateOf(false) }
+
+    // Optional session-only gentler exhale (never silently overwrites DataStore rhythm)
+    val showGentleExhaleSuggestion = SeasonalAdaptationHelper.shouldSuggestGentleExhale(
+        cycleState = cycleState,
+        autoAdapt = settings.autoAdaptDeskAndCards
+    )
+    var useGentleExhale by remember { mutableStateOf(false) }
+    val activeInhaleSec = if (useGentleExhale && showGentleExhaleSuggestion) 4 else settings.breathInhaleSec
+    val activeHoldSec = if (useGentleExhale && showGentleExhaleSuggestion) 2 else settings.breathHoldSec
+    val activeExhaleSec = if (useGentleExhale && showGentleExhaleSuggestion) 7 else settings.breathExhaleSec
 
     // Breathing engine state synced cleanly with configurable cadence
     var breathingActive by remember { mutableStateOf(true) }
@@ -175,8 +200,10 @@ fun Exercise4PopupSosScreen(
     val rippleProgress = remember { Animatable(0f) }
     val holdPollenProgress = remember { Animatable(0f) }
 
-    // Step 3 Emotion tag
-    var emotionTag by remember { mutableStateOf<String?>(null) }
+    // Step 3 Multi-select Emotion & Body Signal tags (0 selections always allowed)
+    val selectedEmotions = remember { androidx.compose.runtime.mutableStateListOf<String>() }
+    val selectedSignals = remember { androidx.compose.runtime.mutableStateListOf<String>() }
+    val combinedEmotionTag = (selectedEmotions + selectedSignals).takeIf { it.isNotEmpty() }?.joinToString(", ")
 
     // Step 4 Hold-for-later note
     var parkedNote by remember { mutableStateOf("") }
@@ -187,14 +214,14 @@ fun Exercise4PopupSosScreen(
     }
 
     // Lifecycle-paused smooth 60/120fps breathing loop strictly while on Step 2
-    LaunchedEffect(step, breathingActive, isAppResumed, settings.breathInhaleSec, settings.breathHoldSec, settings.breathExhaleSec, reducedMotion) {
+    LaunchedEffect(step, breathingActive, isAppResumed, activeInhaleSec, activeHoldSec, activeExhaleSec, reducedMotion) {
         if (step != 1 || !breathingActive || !isAppResumed || isClosing) {
             isHoldingBreath = false
             return@LaunchedEffect
         }
-        val inhaleMs = (settings.breathInhaleSec.coerceAtLeast(2) * 1000)
-        val holdMs = (settings.breathHoldSec.coerceAtLeast(0) * 1000)
-        val exhaleMs = (settings.breathExhaleSec.coerceAtLeast(2) * 1000)
+        val inhaleMs = (activeInhaleSec.coerceAtLeast(2) * 1000)
+        val holdMs = (activeHoldSec.coerceAtLeast(0) * 1000)
+        val exhaleMs = (activeExhaleSec.coerceAtLeast(2) * 1000)
 
         while (true) {
             // Inhale
@@ -261,7 +288,7 @@ fun Exercise4PopupSosScreen(
         if (isClosing) return
         isClosing = true
         PaperHaptics.waxCrack(view, settings.hapticsEnabled)
-        val session = buildSession(emotionTag, breathCycles, activePhrase, parkedNote, outcome)
+        val session = buildSession(combinedEmotionTag, breathCycles, activePhrase, parkedNote, outcome)
         if (reducedMotion || outcome != "Calmer") {
             onComplete(session, destination)
         } else {
@@ -299,7 +326,7 @@ fun Exercise4PopupSosScreen(
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     RubberInkStamp(
-                        text = "Card 04 · Calm Lotus",
+                        text = "Card 01 · Calm Lotus",
                         inkColor = colors.dustyRoseDeep,
                         rotationDegrees = 0f
                     )
@@ -470,11 +497,43 @@ fun Exercise4PopupSosScreen(
                                     textAlign = TextAlign.Center
                                 )
                                 Text(
-                                    text = "Comfortable rhythm · ${settings.breathInhaleSec}s in / ${settings.breathHoldSec}s rest / ${settings.breathExhaleSec}s out",
+                                    text = "Comfortable rhythm · ${activeInhaleSec}s in / ${activeHoldSec}s rest / ${activeExhaleSec}s out",
                                     style = typo.bodyUi.copy(fontSize = 12.5.sp, fontStyle = FontStyle.Italic),
                                     color = colors.inkSecondary,
                                     textAlign = TextAlign.Center
                                 )
+                                if (showGentleExhaleSuggestion) {
+                                    Surface(
+                                        onClick = {
+                                            PaperHaptics.softTick(view, settings.hapticsEnabled)
+                                            useGentleExhale = !useGentleExhale
+                                        },
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = if (useGentleExhale) {
+                                            colors.dustyRose.copy(alpha = 0.24f)
+                                        } else {
+                                            colors.cardstockSecondary.copy(alpha = 0.85f)
+                                        },
+                                        border = BorderStroke(
+                                            0.9.dp,
+                                            if (useGentleExhale) colors.dustyRoseDeep else colors.dustyRose.copy(alpha = 0.52f)
+                                        ),
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("ex4_gentle_exhale_pill")
+                                    ) {
+                                        Text(
+                                            text = if (useGentleExhale) {
+                                                "Using softer exhale (4·2·7) · Tap to reset"
+                                            } else {
+                                                "Softer exhale today (4·2·7)?"
+                                            },
+                                            style = typo.stampMono.copy(fontSize = 9.sp, letterSpacing = 0.4.sp),
+                                            color = if (useGentleExhale) colors.dustyRoseDeep else colors.inkSecondary,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                        )
+                                    }
+                                }
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     OutlinedButton(
                                         onClick = { breathingActive = !breathingActive },
@@ -519,9 +578,16 @@ fun Exercise4PopupSosScreen(
                                     color = colors.inkPrimary,
                                     textAlign = TextAlign.Center
                                 )
+                                Text(
+                                    text = "Pick as many as fit—feelings love to mix.",
+                                    style = typo.bodyUi.copy(fontSize = 13.sp, fontStyle = FontStyle.Italic),
+                                    color = colors.inkSecondary,
+                                    textAlign = TextAlign.Center
+                                )
                                 val emotions = listOf(
                                     "Irritated", "Angry", "Overwhelmed",
-                                    "Hurt", "Overstimulated", "Drained", "Not sure yet"
+                                    "Hurt", "Overstimulated", "Drained",
+                                    "All tangled", "Not sure yet"
                                 )
                                 FlowRow(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
@@ -529,14 +595,14 @@ fun Exercise4PopupSosScreen(
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     emotions.forEachIndexed { i, emo ->
-                                        val selected = emotionTag == emo
+                                        val selected = emo in selectedEmotions
                                         Box(
                                             modifier = Modifier
                                                 .minimumInteractiveComponentSize()
                                                 .testTag("ex4_emo_$emo")
                                                 .clickable {
                                                     PaperHaptics.softTick(view, settings.hapticsEnabled)
-                                                    emotionTag = emo
+                                                    if (selected) selectedEmotions.remove(emo) else selectedEmotions.add(emo)
                                                 },
                                             contentAlignment = Alignment.Center
                                         ) {
@@ -553,7 +619,52 @@ fun Exercise4PopupSosScreen(
                                         }
                                     }
                                 }
-                                AnimatedVisibility(visible = emotionTag != null) {
+
+                                Spacer(Modifier.height(4.dp))
+
+                                Text(
+                                    text = "Or just how it feels right now:",
+                                    style = typo.bodyUi.copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
+                                    color = colors.inkMuted,
+                                    textAlign = TextAlign.Center
+                                )
+                                val bodySignals = listOf(
+                                    "Tearing up", "Gone quiet", "Heavy / tired",
+                                    "Snappy", "Tight / restless"
+                                )
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    bodySignals.forEachIndexed { i, sig ->
+                                        val selected = sig in selectedSignals
+                                        Box(
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .testTag("ex4_sig_$sig")
+                                                .clickable {
+                                                    PaperHaptics.softTick(view, settings.hapticsEnabled)
+                                                    if (selected) selectedSignals.remove(sig) else selectedSignals.add(sig)
+                                                },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            RubberInkStamp(
+                                                text = sig,
+                                                inkColor = if (selected) colors.terracottaDeep else colors.inkMuted,
+                                                rotationDegrees = if (i % 2 == 0) 1.2f else -1.2f,
+                                                pressed = selected,
+                                                modifier = Modifier.background(
+                                                    if (selected) colors.terracotta.copy(alpha = 0.22f) else Color.Transparent,
+                                                    RoundedCornerShape(4.dp)
+                                                )
+                                            )
+                                        }
+                                    }
+                                }
+
+                                val totalPicked = selectedEmotions.size + selectedSignals.size
+                                AnimatedVisibility(visible = totalPicked > 0) {
                                     Surface(
                                         shape = RoundedCornerShape(12.dp),
                                         color = colors.dustyRose.copy(alpha = 0.14f),
@@ -561,7 +672,11 @@ fun Exercise4PopupSosScreen(
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Text(
-                                            text = "“It makes sense to feel this way right now. Notice it like weather passing.”",
+                                            text = if (totalPicked >= 2) {
+                                                "“You don't have to untangle everything right now. Notice what's here like weather passing.”"
+                                            } else {
+                                                "“It makes sense to feel this way right now. Notice it like weather passing.”"
+                                            },
                                             style = typo.handwrittenAccent.copy(fontSize = 21.sp, lineHeight = 26.sp),
                                             color = colors.inkPrimary,
                                             textAlign = TextAlign.Center,
@@ -665,6 +780,20 @@ fun Exercise4PopupSosScreen(
                                         Icon(Icons.Outlined.Spa, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(8.dp))
                                         Text("I feel calmer now")
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            PaperHaptics.softTick(view, settings.hapticsEnabled)
+                                            onOpenCrumpleToss()
+                                        },
+                                        shape = RoundedCornerShape(14.dp),
+                                        border = BorderStroke(1.dp, colors.terracotta.copy(alpha = 0.7f)),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(48.dp)
+                                            .testTag("ex4_to_crumple_button")
+                                    ) {
+                                        Text("Just crumple & toss a thought", color = colors.inkPrimary)
                                     }
                                     OutlinedButton(
                                         onClick = { closeCalmlyAndSave("MovedToRecord", AppDestination.Exercise1Gatefold) },

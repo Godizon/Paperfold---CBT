@@ -220,7 +220,7 @@ fun rememberTiltOffset(enabled: Boolean = true): State<TiltOffset> {
 private const val FOIL_SHIMMER_AGSL = """
     uniform float2 resolution;
     uniform float2 tilt;
-    uniform half4 highlightColor;
+    layout(color) uniform half4 highlightColor;
     half4 main(float2 fragCoord) {
         float2 uv = fragCoord / max(resolution, float2(1.0, 1.0));
         float diag = uv.x * 0.72 + uv.y * 0.48;
@@ -252,17 +252,9 @@ fun Modifier.foilShimmer(
     }
 
     this.drawWithCache {
-        val brush = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && agslShader != null) {
-            agslShader.setFloatUniform("resolution", size.width, size.height)
-            agslShader.setFloatUniform("tilt", tiltX, tiltY)
-            agslShader.setColorUniform(
-                "highlightColor",
-                android.graphics.Color.valueOf(highlightColor.red, highlightColor.green, highlightColor.blue, 1f).toArgb()
-            )
-            ShaderBrush(agslShader)
-        } else {
+        fun fallbackGradient(): Brush {
             val shift = (tiltX * 0.38f + tiltY * 0.18f) * size.width
-            Brush.linearGradient(
+            return Brush.linearGradient(
                 colors = listOf(
                     Color.Transparent,
                     highlightColor.copy(alpha = 0.22f),
@@ -273,6 +265,20 @@ fun Modifier.foilShimmer(
                 start = Offset(-size.width * 0.2f + shift, 0f),
                 end = Offset(size.width * 0.8f + shift, size.height)
             )
+        }
+
+        val brush = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && agslShader != null) {
+            runCatching {
+                agslShader.setFloatUniform("resolution", size.width.coerceAtLeast(1f), size.height.coerceAtLeast(1f))
+                agslShader.setFloatUniform("tilt", tiltX, tiltY)
+                agslShader.setColorUniform(
+                    "highlightColor",
+                    android.graphics.Color.valueOf(highlightColor.red, highlightColor.green, highlightColor.blue, 1f).toArgb()
+                )
+                ShaderBrush(agslShader)
+            }.getOrElse { fallbackGradient() }
+        } else {
+            fallbackGradient()
         }
         onDrawWithContent {
             drawContent()
@@ -292,12 +298,17 @@ object PaperHaptics {
         } else {
             HapticFeedbackConstants.CLOCK_TICK
         }
-        view.performHapticFeedback(code)
+        runCatching { view.performHapticFeedback(code) }
     }
 
     fun claspClick(view: View, enabled: Boolean = true) {
         if (!enabled) return
-        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            HapticFeedbackConstants.KEYBOARD_TAP
+        } else {
+            HapticFeedbackConstants.VIRTUAL_KEY
+        }
+        runCatching { view.performHapticFeedback(code) }
     }
 
     fun waxCrack(view: View, enabled: Boolean = true) {
@@ -305,43 +316,78 @@ object PaperHaptics {
         val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             HapticFeedbackConstants.CONFIRM
         } else {
-            HapticFeedbackConstants.LONG_PRESS
+            HapticFeedbackConstants.CLOCK_TICK
         }
-        view.performHapticFeedback(code)
+        runCatching { view.performHapticFeedback(code) }
     }
 
     fun paperTear(view: View, enabled: Boolean = true) {
         if (!enabled) return
         val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            HapticFeedbackConstants.REJECT
+            HapticFeedbackConstants.GESTURE_END
         } else {
-            HapticFeedbackConstants.CONTEXT_CLICK
+            HapticFeedbackConstants.CLOCK_TICK
         }
-        view.performHapticFeedback(code)
+        runCatching { view.performHapticFeedback(code) }
     }
 
+    /** Three crisp, delicate crumpled-paper micro-ticks spaced ~55ms apart. */
+    fun crumpleBurst(context: Context, enabled: Boolean = true) {
+        vibratePulse(
+            context = context,
+            timings = longArrayOf(0L, 14L, 55L, 16L, 55L, 14L),
+            amps = intArrayOf(0, 48, 0, 60, 0, 44),
+            enabled = enabled
+        )
+    }
+
+    /** Whisper-soft single inhale pulse ("cherya vibration"). */
     fun breathInhale(context: Context, enabled: Boolean = true) {
-        vibratePulse(context, longArrayOf(0L, 48L), intArrayOf(0, 68), enabled)
+        vibrateOneShot(context, durationMs = 34L, amplitude = 44, enabled = enabled)
     }
 
+    /** Gentle double exhale settling pulse. */
     fun breathExhale(context: Context, enabled: Boolean = true) {
-        vibratePulse(context, longArrayOf(0L, 28L, 120L, 28L), intArrayOf(0, 56, 0, 44), enabled)
+        vibratePulse(
+            context = context,
+            timings = longArrayOf(0L, 22L, 130L, 20L),
+            amps = intArrayOf(0, 38, 0, 28),
+            enabled = enabled
+        )
+    }
+
+    private fun vibrateOneShot(context: Context, durationMs: Long, amplitude: Int, enabled: Boolean) {
+        if (!enabled) return
+        val vibrator = resolveVibrator(context) ?: return
+        runCatching {
+            if (!vibrator.hasVibrator()) return
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vibrator.vibrate(VibrationEffect.createOneShot(durationMs, amplitude.coerceIn(1, 120)))
+            } else {
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(durationMs)
+            }
+        }
     }
 
     private fun vibratePulse(context: Context, timings: LongArray, amps: IntArray, enabled: Boolean) {
         if (!enabled) return
-        val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
-        } else {
-            @Suppress("DEPRECATION")
-            context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-        } ?: return
-        if (!vibrator.hasVibrator()) return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            vibrator.vibrate(VibrationEffect.createWaveform(timings, amps, -1))
-        } else {
-            @Suppress("DEPRECATION")
-            vibrator.vibrate(timings, -1)
+        val vibrator = resolveVibrator(context) ?: return
+        runCatching {
+            if (!vibrator.hasVibrator()) return
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vibrator.vibrate(VibrationEffect.createWaveform(timings, amps, -1))
+            } else {
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(timings, -1)
+            }
         }
+    }
+
+    private fun resolveVibrator(context: Context): Vibrator? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
+    } else {
+        @Suppress("DEPRECATION")
+        context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
     }
 }

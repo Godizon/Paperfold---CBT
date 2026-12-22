@@ -1,7 +1,10 @@
 package com.example
 
+import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
@@ -47,6 +50,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -68,7 +72,9 @@ import com.example.data.ThemeMode
 import com.example.ui.AppDestination
 import com.example.ui.DeskTab
 import com.example.ui.PaperfoldViewModel
+import com.example.ui.cards.CrumpleTossCardScreen
 import com.example.ui.components.rememberDeviceTilt
+import com.example.ui.cycle.CycleAlmanacSheet
 import com.example.ui.craft.paperElevationShadow
 import com.example.ui.craft.paperFiberGrain
 import com.example.ui.craft.stitchedBorder
@@ -85,6 +91,8 @@ import com.example.ui.screens.MemoryBoxScreen
 import com.example.ui.screens.PinLockOverlay
 import com.example.ui.screens.SecretPocketNotesScreen
 import com.example.ui.screens.SettingsDrawerScreen
+import com.example.ui.startup.KeepsakeGuidedTour
+import com.example.ui.startup.MadeWithLoveSplash
 import com.example.ui.theme.PaperStudio
 import com.example.ui.theme.PaperStudioTheme
 import com.example.ui.theme.PaperfoldTheme
@@ -94,21 +102,50 @@ import kotlinx.coroutines.delay
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val vm = androidx.lifecycle.ViewModelProvider(this)[PaperfoldViewModel::class.java]
+        if (savedInstanceState == null && intent?.getBooleanExtra(EXTRA_SKIP_STARTUP_SPLASH, false) == true) {
+            vm.bypassStartupForReminder()
+        }
         enableEdgeToEdge()
         setContent {
-            PaperfoldAppRoot()
+            PaperfoldAppRoot(vm = vm)
         }
+    }
+
+    companion object {
+        const val EXTRA_SKIP_STARTUP_SPLASH = "skip_startup_splash"
     }
 }
 
 @Composable
-fun PaperfoldAppRoot(vm: PaperfoldViewModel = viewModel()) {
+fun PaperfoldAppRoot(
+    vm: PaperfoldViewModel = viewModel()
+) {
     val settings by vm.settings.collectAsStateWithLifecycle()
+    val showStartupCard by vm.showStartupCard.collectAsStateWithLifecycle()
+    val showGuidedTourReplay by vm.showGuidedTourReplay.collectAsStateWithLifecycle()
+    val bypassAutoTour by vm.bypassAutoTour.collectAsStateWithLifecycle()
     val systemDark = isSystemInDarkTheme()
     val useDark = when (settings.themeMode) {
         ThemeMode.DAYLIGHT -> false
         ThemeMode.LAMPLIGHT -> true
         ThemeMode.SYSTEM -> systemDark
+    }
+    val activity = LocalActivity.current as? ComponentActivity
+    DisposableEffect(activity, useDark) {
+        activity?.enableEdgeToEdge(
+            statusBarStyle = if (useDark) {
+                SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+            } else {
+                SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+            },
+            navigationBarStyle = if (useDark) {
+                SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+            } else {
+                SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+            }
+        )
+        onDispose { }
     }
 
     PaperStudioTheme(darkTheme = useDark) {
@@ -117,16 +154,26 @@ fun PaperfoldAppRoot(vm: PaperfoldViewModel = viewModel()) {
                 ProvidePaperSound(enabled = settings.soundEffectsEnabled) {
                 val isUnlocked by vm.isUnlocked.collectAsStateWithLifecycle()
 
-                if (settings.isPinEnabled && !isUnlocked) {
-                    PinLockOverlay(
-                        onVerify = { pin ->
-                            vm.prefs.verifyPin(pin, settings.pinHash)
-                        },
-                        hapticsEnabled = settings.hapticsEnabled,
-                        onUnlockComplete = { vm.setUnlockedForSession() }
-                    )
-                    return@ProvidePaperSound
-                }
+                Box(modifier = Modifier.fillMaxSize()) {
+                    if (showStartupCard) {
+                        // Avoid composing the heavy Desk/Pager & second tilt sensor behind the opaque splash
+                        MadeWithLoveSplash(
+                            onFinished = vm::dismissStartupCard,
+                            hapticsEnabled = settings.hapticsEnabled,
+                            soundEnabled = settings.soundEffectsEnabled,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .zIndex(100f)
+                        )
+                    } else if (settings.isPinEnabled && !isUnlocked) {
+                        PinLockOverlay(
+                            onVerify = { pin ->
+                                vm.prefs.verifyPin(pin, settings.pinHash)
+                            },
+                            hapticsEnabled = settings.hapticsEnabled,
+                            onUnlockComplete = { vm.setUnlockedForSession() }
+                        )
+                    } else {
 
                 val selectedTab by vm.selectedTab.collectAsStateWithLifecycle()
                 val destination by vm.destination.collectAsStateWithLifecycle()
@@ -140,6 +187,11 @@ fun PaperfoldAppRoot(vm: PaperfoldViewModel = viewModel()) {
                 val sessions by vm.regulationSessions.collectAsStateWithLifecycle()
                 val calmPhrases by vm.calmPhrases.collectAsStateWithLifecycle()
                 val secretNotes by vm.secretNotes.collectAsStateWithLifecycle()
+                val cycleState by vm.cycleState.collectAsStateWithLifecycle()
+                val cycleLogs by vm.cycleLogs.collectAsStateWithLifecycle()
+                val dailyComfortLogs by vm.dailyComfortLogs.collectAsStateWithLifecycle()
+                val showAlmanacSheet by vm.showAlmanacSheet.collectAsStateWithLifecycle()
+                val pendingRestTicket by vm.pendingRestTicket.collectAsStateWithLifecycle()
 
                 val tilt by rememberDeviceTilt(enabled = !settings.gentleMotion)
                 val colors = PaperStudio.colors
@@ -193,15 +245,22 @@ fun PaperfoldAppRoot(vm: PaperfoldViewModel = viewModel()) {
                                                     tilt = tilt,
                                                     secretUnlockedCount = secretNotes.count { it.isUnlocked },
                                                     secretTotalCount = secretNotes.size,
+                                                    hasSeasonSecretNote = cycleState.isEnabled &&
+                                                        cycleState.season != com.example.data.cycle.CycleSeason.CLASSIC &&
+                                                        secretNotes.any { it.preferredSeason == cycleState.season.name },
                                                     totalMemoriesCount = checks.size + records.size + completions.size + sessions.size,
                                                     onOpenCard = vm::openDestination,
-                                                    onOpenSecretNotes = { vm.openDestination(AppDestination.SecretPocketNotes) }
+                                                    onOpenSecretNotes = { vm.openDestination(AppDestination.SecretPocketNotes) },
+                                                    onOpenGuide = vm::replayGuidedTour,
+                                                    cycleState = cycleState,
+                                                    onOpenAlmanac = vm::openAlmanac
                                                 )
                                                 DeskTab.MEMORY_BOX -> MemoryBoxScreen(
                                                     checks = checks,
                                                     records = records,
                                                     completions = completions,
                                                     sessions = sessions,
+                                                    cycleModeEnabled = cycleState.isEnabled,
                                                     onDeleteCheck = vm::deleteThoughtCheck,
                                                     onDeleteRecord = vm::deleteThoughtRecord,
                                                     onDeleteCompletion = vm::deleteActivityCompletion,
@@ -217,14 +276,30 @@ fun PaperfoldAppRoot(vm: PaperfoldViewModel = viewModel()) {
                                                     onSetGentleMotion = vm::setGentleMotion,
                                                     onSetShowPms = vm::setShowPmsContext,
                                                     onSetBreathCadence = vm::setBreathCadence,
+                                                    onSetUmmaasMode = vm::setUmmaasModeEnabled,
+                                                    onSetUmmaasUserName = vm::setUmmaasUserName,
+                                                    cycleState = cycleState,
+                                                    onSetCycleMode = vm::setCycleModeEnabled,
+                                                    onSetLastPeriodStartEpochDay = vm::setLastPeriodStartEpochDay,
+                                                    onSetTypicalCycleLength = vm::setTypicalCycleLength,
+                                                    onSetTypicalPeriodLength = vm::setTypicalPeriodLength,
+                                                    onSetIrregularCycleMode = vm::setIrregularCycleMode,
+                                                    onSetAutoAdaptDesk = vm::setAutoAdaptDeskAndCards,
+                                                    onSetSubtleSeasonalTint = vm::setSubtleSeasonalTint,
+                                                    onSetGentleUpcomingReminder = vm::setGentleUpcomingReminder,
+                                                    onOpenAlmanac = vm::openAlmanac,
                                                     onAddCalmPhrase = vm::addCalmPhrase,
                                                     onDeleteCalmPhrase = vm::deleteKeepsakeNote,
-                                                    onAddCustomTicket = vm::addCustomTicket,
+                                                    onAddCustomTicket = { title, minutes, colorToken, seasonTagsCsv ->
+                                                        vm.addCustomTicket(title, minutes, colorToken, seasonTagsCsv)
+                                                    },
                                                     onDeleteCustomTicket = vm::deleteTicket,
                                                     onSetPin = vm::setPin,
                                                     onExportBackupJson = vm::buildBackupJson,
                                                     onImportBackupJson = vm::importBackupJson,
-                                                    onToast = vm::showToast
+                                                    onToast = vm::showToast,
+                                                    onReplayStartupCard = vm::replayStartupCard,
+                                                    onReplayGuidedTour = vm::replayGuidedTour
                                                 )
                                             }
                                         }
@@ -236,37 +311,58 @@ fun PaperfoldAppRoot(vm: PaperfoldViewModel = viewModel()) {
                                         onBack = vm::goBackHome,
                                         onSave = { entity, thenGoDeeper ->
                                             vm.saveThoughtCheck(entity, thenGoDeeper)
-                                        }
+                                        },
+                                        onTakeBreather = { vm.openDestination(AppDestination.Exercise4PopupSos) },
+                                        onCrumpleToss = { vm.openDestination(AppDestination.CrumpleAndToss) }
                                     )
 
                                     AppDestination.Exercise2Accordion -> Exercise2AccordionScreen(
                                         settings = settings,
                                         seed = recordSeed,
                                         onBack = vm::goBackHome,
-                                        onSave = { entity -> vm.saveThoughtRecord(entity) }
+                                        onSave = { entity -> vm.saveThoughtRecord(entity) },
+                                        onTakeBreather = { vm.openDestination(AppDestination.Exercise4PopupSos) },
+                                        onCrumpleToss = { vm.openDestination(AppDestination.CrumpleAndToss) }
                                     )
 
                                     AppDestination.Exercise3PocketDeck -> Exercise3PocketDeckScreen(
                                         settings = settings,
                                         tickets = tickets,
+                                        cycleState = cycleState,
                                         onBack = vm::goBackHome,
-                                        onAddCustomTicket = vm::addCustomTicket,
-                                        onSaveCompletion = vm::saveActivityCompletion
+                                        onAddCustomTicket = { title, minutes, colorToken, seasonTagsCsv ->
+                                            vm.addCustomTicket(title, minutes, colorToken, seasonTagsCsv)
+                                        },
+                                        onSaveCompletion = vm::saveActivityCompletion,
+                                        onSaveActiveTimer = vm::saveActiveTimer,
+                                        onClearActiveTimer = vm::clearActiveTimer,
+                                        preselectRestTicket = pendingRestTicket,
+                                        onConsumePreselectRestTicket = vm::consumePendingRestTicket
                                     )
 
                                     AppDestination.Exercise4PopupSos -> Exercise4PopupSosScreen(
                                         settings = settings,
                                         calmPhrases = calmPhrases,
+                                        cycleState = cycleState,
                                         onBack = vm::goBackHome,
                                         onToast = vm::showToast,
-                                        onComplete = { session, next -> vm.saveRegulationSession(session, next) }
+                                        onComplete = { session, next -> vm.saveRegulationSession(session, next) },
+                                        onOpenCrumpleToss = { vm.openDestination(AppDestination.CrumpleAndToss) }
+                                    )
+
+                                    AppDestination.CrumpleAndToss -> CrumpleTossCardScreen(
+                                        settings = settings,
+                                        onBack = vm::goBackHome,
+                                        onTakeBreather = { vm.openDestination(AppDestination.Exercise4PopupSos) }
                                     )
 
                                     AppDestination.SecretPocketNotes -> SecretPocketNotesScreen(
                                         settings = settings,
                                         notes = secretNotes,
+                                        cycleState = cycleState,
                                         onUnlockNote = vm::unlockSecretNote,
-                                        onBack = vm::goBackHome
+                                        onBack = vm::goBackHome,
+                                        onReplayStartupCard = vm::replayStartupCard
                                     )
                                 }
                             }
@@ -295,6 +391,43 @@ fun PaperfoldAppRoot(vm: PaperfoldViewModel = viewModel()) {
                                 }
                             }
                         }
+                    }
+
+                    if (showAlmanacSheet) {
+                        CycleAlmanacSheet(
+                            settings = settings,
+                            cycleState = cycleState,
+                            cycleLogs = cycleLogs,
+                            dailyComfortLogs = dailyComfortLogs,
+                            onDismiss = vm::closeAlmanac,
+                            onPeriodStartedToday = { vm.logPeriodStartedToday() },
+                            onPeriodEndedToday = { vm.logPeriodEndedToday() },
+                            onTogglePeriodDay = { day -> vm.togglePeriodDay(day) },
+                            onSelectFlowLevel = vm::setDailyFlowLevel,
+                            onToggleComfortTag = vm::toggleDailyComfortTag,
+                            onSetManualSeasonOverride = vm::setManualSeasonOverride,
+                            onOpenGentleRestTicket = vm::openGentleRestTicketFromAlmanac,
+                            thoughtChecks = checks,
+                            thoughtRecords = records,
+                            activityCompletions = completions,
+                            regulationSessions = sessions
+                        )
+                    }
+                }
+                    }
+
+                    val shouldShowGuidedTour = !showStartupCard &&
+                        (!settings.isPinEnabled || isUnlocked) &&
+                        (showGuidedTourReplay || (settings.settingsLoaded && !settings.hasCompletedGuidedTour && !bypassAutoTour))
+
+                    if (shouldShowGuidedTour) {
+                        KeepsakeGuidedTour(
+                            onFinished = vm::completeGuidedTour,
+                            hapticsEnabled = settings.hapticsEnabled,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .zIndex(90f)
+                        )
                     }
                 }
                 }

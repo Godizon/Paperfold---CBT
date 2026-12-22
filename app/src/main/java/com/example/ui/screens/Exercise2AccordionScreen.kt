@@ -99,7 +99,9 @@ fun Exercise2AccordionScreen(
     settings: PaperfoldSettings,
     seed: ThoughtRecordSeed?,
     onBack: () -> Unit,
-    onSave: (ThoughtRecordEntity) -> Unit
+    onSave: (ThoughtRecordEntity) -> Unit,
+    onTakeBreather: () -> Unit = {},
+    onCrumpleToss: () -> Unit = {}
 ) {
     BackHandler { onBack() }
 
@@ -124,9 +126,17 @@ fun Exercise2AccordionScreen(
     var showHint by remember { mutableStateOf(false) }
 
     val emotionList = remember {
-        mutableStateListOf("Anger", "Sadness", "Anxious", "Hurt", "Overwhelmed", "Frustrated")
+        mutableStateListOf("Anger", "Sadness", "Anxious", "Hurt", "Overwhelmed", "Frustrated", "All tangled", "Not sure yet")
     }
-    var selectedEmotion by remember { mutableStateOf("Overwhelmed") }
+    val selectedEmotions = remember { mutableStateListOf<String>() }
+    val selectedSignals = remember { mutableStateListOf<String>() }
+    val bodySignalsList = remember {
+        listOf("Tearing up", "Gone quiet", "Heavy / tired", "Snappy", "Tight / restless")
+    }
+    val combinedEmotionLabel: String = (selectedEmotions + selectedSignals)
+        .takeIf { it.isNotEmpty() }
+        ?.joinToString(", ")
+        ?: "Quiet moment"
     var showCustomEmotion by remember { mutableStateOf(false) }
     var customEmotionText by remember { mutableStateOf("") }
     var initialIntensity by remember { mutableIntStateOf(7) }
@@ -175,7 +185,7 @@ fun Exercise2AccordionScreen(
                 ThoughtRecordEntity(
                     createdAt = System.currentTimeMillis(),
                     situation = situation.trim().ifBlank { "Reflected moment" },
-                    emotion = selectedEmotion,
+                    emotion = combinedEmotionLabel,
                     initialIntensity = initialIntensity,
                     automaticThought = automaticThought.trim(),
                     evidenceForJson = evidenceFor.toList().toJsonArrayString(),
@@ -205,7 +215,7 @@ fun Exercise2AccordionScreen(
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back to Desk", tint = colors.inkPrimary)
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                RubberInkStamp(text = "Card 02 · Accordion", inkColor = colors.dustySlateDeep, rotationDegrees = 0f)
+                RubberInkStamp(text = "Card 04 · Accordion", inkColor = colors.dustySlateDeep, rotationDegrees = 0f)
                 Spacer(Modifier.height(2.dp))
                 Text("Unfold the Thought", style = typo.cardCover, color = colors.inkPrimary)
             }
@@ -252,7 +262,7 @@ fun Exercise2AccordionScreen(
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         RubberInkStamp("Classic Thought Record", inkColor = colors.dustySlateDeep, rotationDegrees = 0f)
                         ClassicRow("Situation", situation)
-                        ClassicRow("Emotion", "$selectedEmotion ($initialIntensity/10)")
+                        ClassicRow("Emotion", "$combinedEmotionLabel ($initialIntensity/10)")
                         ClassicRow("Automatic Thought", automaticThought)
                         ClassicRow("Evidence For", evidenceFor.joinToString("; "))
                         ClassicRow("Evidence Against", evidenceAgainst.joinToString("; "))
@@ -364,22 +374,27 @@ fun Exercise2AccordionScreen(
                                 }
 
                                 1 -> {
-                                    // Panel 2 — Emotion & Initial Intensity Silk Ribbon Slider
+                                    // Panel 2 — Multi-Select Emotions, Body Signals & Initial Intensity Silk Ribbon Slider
                                     RubberInkStamp("Panel 2 · Emotion", inkColor = colors.dustySlateDeep, rotationDegrees = 0f)
-                                    Text("What are you feeling?", style = typo.cardCover, color = colors.inkPrimary)
+                                    Text("What feels present right now?", style = typo.cardCover, color = colors.inkPrimary)
+                                    Text(
+                                        "Pick as many as fit—feelings love to mix.",
+                                        style = typo.bodyUi.copy(fontSize = 13.sp, fontStyle = FontStyle.Italic),
+                                        color = colors.inkSecondary
+                                    )
                                     FlowRow(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         verticalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         emotionList.forEach { emo ->
-                                            val selected = selectedEmotion == emo
+                                            val selected = emo in selectedEmotions
                                             RubberInkStamp(
                                                 text = emo,
                                                 inkColor = if (selected) colors.waxSlateInk else colors.inkMuted,
                                                 pressed = selected,
                                                 onClick = {
                                                     PaperHaptics.softTick(view, settings.hapticsEnabled)
-                                                    selectedEmotion = emo
+                                                    if (selected) selectedEmotions.remove(emo) else selectedEmotions.add(emo)
                                                 },
                                                 modifier = Modifier
                                                     .background(if (selected) colors.dustySlate.copy(alpha = 0.25f) else Color.Transparent, RoundedCornerShape(4.dp))
@@ -391,6 +406,47 @@ fun Exercise2AccordionScreen(
                                             inkColor = colors.antiqueBrass,
                                             onClick = { showCustomEmotion = !showCustomEmotion }
                                         )
+                                    }
+                                    Text(
+                                        "Or just how it feels right now:",
+                                        style = typo.bodyUi.copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
+                                        color = colors.inkMuted
+                                    )
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        bodySignalsList.forEach { sig ->
+                                            val selected = sig in selectedSignals
+                                            RubberInkStamp(
+                                                text = sig,
+                                                inkColor = if (selected) colors.terracottaDeep else colors.inkMuted,
+                                                pressed = selected,
+                                                onClick = {
+                                                    PaperHaptics.softTick(view, settings.hapticsEnabled)
+                                                    if (selected) selectedSignals.remove(sig) else selectedSignals.add(sig)
+                                                },
+                                                modifier = Modifier
+                                                    .background(if (selected) colors.terracotta.copy(alpha = 0.22f) else Color.Transparent, RoundedCornerShape(4.dp))
+                                                    .testTag("ex2_signal_$sig")
+                                            )
+                                        }
+                                    }
+                                    val totalPicked = selectedEmotions.size + selectedSignals.size
+                                    AnimatedVisibility(visible = totalPicked >= 2) {
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = colors.dustySlate.copy(alpha = 0.14f),
+                                            border = BorderStroke(1.dp, colors.dustySlate.copy(alpha = 0.4f)),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Text(
+                                                text = "“You don't have to untangle everything right now. Notice what's here like weather passing.”",
+                                                style = typo.handwrittenAccent.copy(fontSize = 19.sp, lineHeight = 24.sp),
+                                                color = colors.inkPrimary,
+                                                modifier = Modifier.padding(12.dp)
+                                            )
+                                        }
                                     }
                                     AnimatedVisibility(visible = showCustomEmotion) {
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -408,7 +464,7 @@ fun Exercise2AccordionScreen(
                                                     val clean = customEmotionText.trim()
                                                     if (clean.isNotBlank()) {
                                                         if (!emotionList.contains(clean)) emotionList.add(clean)
-                                                        selectedEmotion = clean
+                                                        if (clean !in selectedEmotions) selectedEmotions.add(clean)
                                                         customEmotionText = ""
                                                         showCustomEmotion = false
                                                     }
@@ -417,7 +473,11 @@ fun Exercise2AccordionScreen(
                                         }
                                     }
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                        Text("$selectedEmotion intensity", style = typo.bodyWarm, color = colors.inkPrimary)
+                                        Text(
+                                            text = if (totalPicked == 0) "Overall intensity" else "Intensity right now",
+                                            style = typo.bodyWarm,
+                                            color = colors.inkPrimary
+                                        )
                                         RubberInkStamp("$initialIntensity / 10", inkColor = colors.waxSlateInk, rotationDegrees = 0f)
                                     }
                                     SilkRibbonSlider(
@@ -600,7 +660,7 @@ fun Exercise2AccordionScreen(
                                 5 -> {
                                     // Panel 6 — New Intensity Silk Ribbon Slider + Before → After Shift Comparison Ribbon
                                     RubberInkStamp("Panel 6 · Shift", inkColor = colors.dustySlateDeep, rotationDegrees = 0f)
-                                    Text("How does $selectedEmotion feel now?", style = typo.cardCover, color = colors.inkPrimary)
+                                    Text("How does this feel now?", style = typo.cardCover, color = colors.inkPrimary)
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                         Text("New intensity", style = typo.bodyWarm, color = colors.inkPrimary)
                                         RubberInkStamp("$newIntensity / 10", inkColor = colors.waxBotanicalSage, rotationDegrees = 0f)
@@ -657,6 +717,65 @@ fun Exercise2AccordionScreen(
                             Icon(Icons.Rounded.BookmarkBorder, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Fold & Save")
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+
+                // Friendly anti-overthinking escape hatch + draft save
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = colors.cardstockSecondary.copy(alpha = 0.72f),
+                    border = BorderStroke(0.8.dp, colors.hairline),
+                    modifier = Modifier.fillMaxWidth().widthIn(max = 600.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "Too tired to analyze this?",
+                            style = typo.handwrittenAccent.copy(fontSize = 19.sp),
+                            color = colors.inkSecondary
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    PaperHaptics.softTick(view, settings.hapticsEnabled)
+                                    onTakeBreather()
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, colors.dustyRose),
+                                modifier = Modifier.weight(1f).height(48.dp).testTag("ex2_escape_breathe")
+                            ) {
+                                Text("Take a breather", maxLines = 1, color = colors.inkPrimary, fontSize = 12.5.sp)
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    PaperHaptics.softTick(view, settings.hapticsEnabled)
+                                    onCrumpleToss()
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, colors.terracotta),
+                                modifier = Modifier.weight(1f).height(48.dp).testTag("ex2_escape_toss")
+                            ) {
+                                Text("Crumple & toss", maxLines = 1, color = colors.inkPrimary, fontSize = 12.5.sp)
+                            }
+                        }
+                        if (pagerState.currentPage < 5) {
+                            OutlinedButton(
+                                onClick = { triggerFoldAndSave() },
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(0.8.dp, colors.antiqueBrass.copy(alpha = 0.55f)),
+                                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("ex2_save_draft_button")
+                            ) {
+                                Text("Save draft for when calmer", color = colors.inkSecondary, fontSize = 12.5.sp)
+                            }
                         }
                     }
                 }

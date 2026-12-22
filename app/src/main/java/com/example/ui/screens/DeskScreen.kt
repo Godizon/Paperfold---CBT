@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.EaseInOutSine
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
@@ -13,7 +15,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -22,6 +27,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -78,12 +85,19 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import com.example.data.PaperfoldSettings
+import com.example.data.cycle.CycleSeason
+import com.example.data.cycle.CycleState
 import com.example.ui.AppDestination
+import com.example.ui.cycle.SeasonalAdaptationHelper
+import com.example.ui.cycle.SeasonalRippleOverlay
+import com.example.ui.cycle.resolveSeasonalDeskPalette
 import com.example.ui.components.TiltState
 import com.example.ui.craft.BotanicalKind
 import com.example.ui.craft.PerforatedTicketShape
@@ -110,6 +124,17 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.absoluteValue
 
+const val UMMAAS_GREETING_PREFIX = "Ummaas"
+
+fun resolveDeskGreeting(settings: PaperfoldSettings, fallbackGreeting: String): String {
+    val cleanName = settings.ummaasUserName.trim()
+    return if (settings.ummaasModeEnabled && cleanName.isNotEmpty()) {
+        "$UMMAAS_GREETING_PREFIX $cleanName"
+    } else {
+        fallbackGreeting
+    }
+}
+
 private enum class EnvelopeArchetype { GATEFOLD, ACCORDION, TICKET_POCKET, LOTUS_BIFOLD }
 
 private data class DeskEnvelopeSpec(
@@ -117,9 +142,11 @@ private data class DeskEnvelopeSpec(
     val title: String,
     val subtitle: String,
     val stampLabel: String,
+    val paceLabel: String,
     val archetype: EnvelopeArchetype,
     val icon: ImageVector,
-    val destination: AppDestination
+    val destination: AppDestination,
+    val highlightBadge: String? = null
 )
 
 /**
@@ -128,6 +155,7 @@ private data class DeskEnvelopeSpec(
  * fanned carousel of 4 distinct handcrafted envelopes with shared launch transition,
  * unfolding triage paper tag, and brass-locked Secret Pocket Notes.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DeskScreen(
     settings: PaperfoldSettings,
@@ -137,6 +165,10 @@ fun DeskScreen(
     totalMemoriesCount: Int,
     onOpenCard: (AppDestination) -> Unit,
     onOpenSecretNotes: () -> Unit,
+    onOpenGuide: () -> Unit = {},
+    hasSeasonSecretNote: Boolean = false,
+    cycleState: CycleState = CycleState(),
+    onOpenAlmanac: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val colors = PaperStudio.colors
@@ -150,6 +182,23 @@ fun DeskScreen(
     var launchingPage by remember { mutableStateOf<Int?>(null) }
     var sosPulling by remember { mutableStateOf(false) }
 
+    val applySeasonalTint = cycleState.isEnabled && settings.subtleSeasonalTint
+    val activeSeasonForTheme = if (applySeasonalTint) cycleState.season else CycleSeason.CLASSIC
+    val seasonalPalette = remember(activeSeasonForTheme, colors, cycleState.isLateLutealPms) {
+        resolveSeasonalDeskPalette(activeSeasonForTheme, colors, cycleState.isLateLutealPms)
+    }
+    val animatedWashTint by animateColorAsState(
+        targetValue = seasonalPalette.washTint,
+        animationSpec = tween(durationMillis = if (reducedMotion) 260 else 650),
+        label = "desk_seasonal_wash"
+    )
+    val spotlightBreather = remember(cycleState, settings.autoAdaptDeskAndCards) {
+        SeasonalAdaptationHelper.shouldSpotlightBreather(cycleState, settings.autoAdaptDeskAndCards)
+    }
+    val highlightSteps = remember(cycleState, settings.autoAdaptDeskAndCards) {
+        SeasonalAdaptationHelper.shouldHighlightSteps(cycleState, settings.autoAdaptDeskAndCards)
+    }
+
     val greeting = remember {
         when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
             in 5..11 -> "Good morning"
@@ -158,52 +207,79 @@ fun DeskScreen(
             else -> "Quiet night"
         }
     }
+    val isUmmaasActive = settings.ummaasModeEnabled && settings.ummaasUserName.trim().isNotEmpty()
+    val displayGreeting = remember(settings.ummaasModeEnabled, settings.ummaasUserName, greeting) {
+        resolveDeskGreeting(settings, greeting)
+    }
     val dateStamp = remember {
         SimpleDateFormat("EEE · MMM d", Locale.getDefault()).format(Date()).uppercase()
     }
+    val subtitleText = if (cycleState.isEnabled && settings.autoAdaptDeskAndCards) {
+        resolveSeasonalDeskPalette(cycleState.season, colors, cycleState.isLateLutealPms).subtitleText
+    } else {
+        "Your quiet desk is always here."
+    }
+    val quietNoteText = if (spotlightBreather) {
+        resolveSeasonalDeskPalette(cycleState.season, colors, cycleState.isLateLutealPms).quietNoteAboveCards
+    } else null
 
-    val envelopes = remember {
-        listOf(
-            DeskEnvelopeSpec(
-                number = "01",
-                title = "Pause & Check",
-                subtitle = "Slow down a rushing assumption with a steadier look.",
-                stampLabel = "CALM",
-                archetype = EnvelopeArchetype.GATEFOLD,
-                icon = Icons.Outlined.Eco,
-                destination = AppDestination.Exercise1Gatefold
-            ),
-            DeskEnvelopeSpec(
-                number = "02",
-                title = "Unfold the Thought",
-                subtitle = "Weigh both sides gently inside a stitched booklet.",
-                stampLabel = "CLARITY",
-                archetype = EnvelopeArchetype.ACCORDION,
-                icon = Icons.Outlined.AutoStories,
-                destination = AppDestination.Exercise2Accordion
-            ),
-            DeskEnvelopeSpec(
-                number = "03",
-                title = "Small Gentle Steps",
-                subtitle = "Pull one kind ticket for low-energy days.",
-                stampLabel = "ENERGY",
-                archetype = EnvelopeArchetype.TICKET_POCKET,
-                icon = Icons.Outlined.ConfirmationNumber,
-                destination = AppDestination.Exercise3PocketDeck
-            ),
-            DeskEnvelopeSpec(
-                number = "04",
-                title = "Take a Breather",
-                subtitle = "One-tap pause, soft breath, and a calm note to share.",
-                stampLabel = "SOS",
-                archetype = EnvelopeArchetype.LOTUS_BIFOLD,
-                icon = Icons.Outlined.Spa,
-                destination = AppDestination.Exercise4PopupSos
-            )
+    val envelopes = remember(highlightSteps, spotlightBreather) {
+        val breather = DeskEnvelopeSpec(
+            number = "01",
+            title = "Take a Breather",
+            subtitle = "One-tap pause, soft breath, and a calm note to share.",
+            stampLabel = "SOS",
+            paceLabel = "No typing",
+            archetype = EnvelopeArchetype.LOTUS_BIFOLD,
+            icon = Icons.Outlined.Spa,
+            destination = AppDestination.Exercise4PopupSos,
+            highlightBadge = if (spotlightBreather) "Gentle pick" else null
         )
+        val steps = DeskEnvelopeSpec(
+            number = "02",
+            title = "Small Gentle Steps",
+            subtitle = "Pull one kind ticket for low-energy days.",
+            stampLabel = "ENERGY",
+            paceLabel = "No typing",
+            archetype = EnvelopeArchetype.TICKET_POCKET,
+            icon = Icons.Outlined.ConfirmationNumber,
+            destination = AppDestination.Exercise3PocketDeck,
+            highlightBadge = if (highlightSteps) "Fresh picks ready" else null
+        )
+        val check = DeskEnvelopeSpec(
+            number = "03",
+            title = "Pause & Check",
+            subtitle = "Slow down a rushing assumption with a steadier look.",
+            stampLabel = "CALM",
+            paceLabel = "When calmer",
+            archetype = EnvelopeArchetype.GATEFOLD,
+            icon = Icons.Outlined.Eco,
+            destination = AppDestination.Exercise1Gatefold
+        )
+        val record = DeskEnvelopeSpec(
+            number = "04",
+            title = "Unfold the Thought",
+            subtitle = "Weigh both sides gently inside a stitched booklet.",
+            stampLabel = "CLARITY",
+            paceLabel = "When calmer",
+            archetype = EnvelopeArchetype.ACCORDION,
+            icon = Icons.Outlined.AutoStories,
+            destination = AppDestination.Exercise2Accordion
+        )
+        if (highlightSteps) {
+            listOf(steps, check, record, breather)
+        } else {
+            listOf(breather, steps, check, record)
+        }
     }
 
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { envelopes.size })
+
+    androidx.compose.runtime.LaunchedEffect(highlightSteps, spotlightBreather) {
+        if (cycleState.isEnabled && settings.autoAdaptDeskAndCards && pagerState.currentPage != 0) {
+            pagerState.animateScrollToPage(0)
+        }
+    }
 
     // Gentle ambient sway on the pinned SOS swallowtail ribbon (±1.5° every ~5s)
     val ribbonSway = if (reducedMotion) 0f else {
@@ -254,17 +330,41 @@ fun DeskScreen(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
-        // Subtle pressed botanical corner art tucked softly onto the linen desk
-        PressedBotanical(
-            kind = BotanicalKind.FernFrond,
-            size = 96.dp,
-            tint = colors.sageLeafDeep.copy(alpha = 0.25f),
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(animatedWashTint)
+    ) {
+        // Gentle radiating watercolor ripple when the active season turns
+        SeasonalRippleOverlay(
+            season = activeSeasonForTheme,
+            tintColor = seasonalPalette.accentSoft,
+            enabled = applySeasonalTint
+        )
+
+        // Subtle pressed botanical corner art tucked safely into the margin (never overlaps date stamp)
+        AnimatedContent(
+            targetState = Pair(seasonalPalette.botanical, seasonalPalette.accentInk),
+            transitionSpec = {
+                if (reducedMotion) {
+                    fadeIn(tween(260)) togetherWith fadeOut(tween(220))
+                } else {
+                    (fadeIn(tween(420)) + scaleIn(initialScale = 0.9f, animationSpec = tween(420))) togetherWith
+                        (fadeOut(tween(340)) + scaleOut(targetScale = 1.08f, animationSpec = tween(340)))
+                }
+            },
+            label = "desk_corner_botanical",
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .offset(x = (-18).dp, y = (-12).dp)
-                .rotate(142f)
-        )
+                .offset(x = (-34).dp, y = (-30).dp)
+        ) { (botanical, accent) ->
+            PressedBotanical(
+                kind = botanical,
+                size = 86.dp,
+                tint = accent.copy(alpha = 0.14f),
+                modifier = Modifier.rotate(142f)
+            )
+        }
 
         Column(
             modifier = Modifier
@@ -273,23 +373,64 @@ fun DeskScreen(
                 .padding(bottom = 26.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Top Greeting & Date Stamp + Room for Pinned Swallowtail Ribbon
+            // Top Greeting & Date Stamp + Scrollable Swallowtail SOS Silk Ribbon (never overlaps scrolled content)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 640.dp)
-                    .padding(start = 22.dp, end = 22.dp, top = 16.dp)
+                    .padding(start = 22.dp, end = 18.dp, top = 16.dp)
             ) {
-                Column(modifier = Modifier.padding(end = 112.dp)) {
-                    Row(
+                Column(modifier = Modifier.padding(end = 104.dp)) {
+                    FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         RubberInkStamp(
                             text = dateStamp,
                             inkColor = colors.inkMuted,
                             rotationDegrees = -1.2f
                         )
+                        if (cycleState.isEnabled) {
+                            val pillText = when {
+                                settings.irregularCycleMode && cycleState.isOnPeriod -> "Rest day · Almanac"
+                                settings.irregularCycleMode -> "${cycleState.season.displayName.substringBefore(" ")} · Almanac"
+                                cycleState.cycleDay != null -> "Day ${cycleState.cycleDay} · ${cycleState.season.displayName}"
+                                else -> "Botanical Almanac"
+                            }
+                            val pillInk = seasonalPalette.accentInk
+                            Surface(
+                                onClick = {
+                                    PaperHaptics.softTick(view, settings.hapticsEnabled)
+                                    onOpenAlmanac()
+                                },
+                                shape = RoundedCornerShape(4.dp),
+                                color = pillInk.copy(alpha = if (colors.isDark) 0.14f else 0.08f),
+                                border = BorderStroke(1.dp, pillInk.copy(alpha = 0.58f)),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("desk_almanac_stamp")
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(pillInk)
+                                    )
+                                    Text(
+                                        text = pillText.uppercase(),
+                                        style = typo.stampMono.copy(fontSize = 9.5.sp, letterSpacing = 0.9.sp),
+                                        color = pillInk,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
                         if (totalMemoriesCount > 0) {
                             RubberInkStamp(
                                 text = "$totalMemoriesCount saved",
@@ -297,19 +438,103 @@ fun DeskScreen(
                                 rotationDegrees = 1.5f
                             )
                         }
+                        RubberInkStamp(
+                            text = "Guide",
+                            inkColor = colors.sageLeafDeep,
+                            rotationDegrees = 1.1f,
+                            onClick = {
+                                PaperHaptics.softTick(view, settings.hapticsEnabled)
+                                onOpenGuide()
+                            },
+                            modifier = Modifier.testTag("desk_guide_button")
+                        )
                     }
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = greeting,
-                        style = typo.displayTitle.copy(fontSize = 36.sp),
-                        color = colors.inkPrimary
-                    )
-                    Text(
-                        text = "Your quiet desk is always here.",
-                        style = typo.handwrittenAccent.copy(fontSize = 22.sp),
-                        color = colors.inkSecondary
+                    AnimatedContent(
+                        targetState = Pair(displayGreeting, isUmmaasActive),
+                        transitionSpec = {
+                            if (reducedMotion) {
+                                fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                            } else {
+                                fadeIn(tween(280)) togetherWith fadeOut(tween(200))
+                            }
+                        },
+                        label = "desk_greeting_transition"
+                    ) { (text, ummaasOn) ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = text,
+                                style = typo.displayTitle.copy(fontSize = 36.sp),
+                                color = colors.inkPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .weight(1f, fill = false)
+                                    .testTag("desk_greeting_text")
+                            )
+                            if (ummaasOn) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Favorite,
+                                    contentDescription = "Ummaas greeting active",
+                                    tint = colors.waxOxbloodRose,
+                                    modifier = Modifier
+                                        .size(16.dp)
+                                        .padding(top = 2.dp)
+                                        .testTag("desk_greeting_heart")
+                                )
+                            }
+                        }
+                    }
+                    AnimatedContent(
+                        targetState = subtitleText,
+                        transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(200)) },
+                        label = "desk_subtitle_transition"
+                    ) { sub ->
+                        Text(
+                            text = sub,
+                            style = typo.handwrittenAccent.copy(fontSize = 22.sp),
+                            color = colors.inkSecondary
+                        )
+                    }
+                }
+
+                // Swallowtail SOS Silk Ribbon anchored inside header so it clears scrolled content cleanly
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(y = (-22).dp + sosPullOffset)
+                        .graphicsLayer {
+                            transformOrigin = TransformOrigin(0.5f, 0f)
+                            rotationZ = ribbonSway
+                        }
+                        .testTag("sos_ribbon_button")
+                        .minimumInteractiveComponentSize()
+                        .semantics { contentDescription = "Need a moment? Pull ribbon to open calming SOS card" }
+                        .clickable(role = Role.Button) { triggerSosRibbon() }
+                ) {
+                    SwallowtailSilkRibbon(
+                        label = "Need a moment?",
+                        color = colors.dustyRose,
+                        deepColor = colors.waxOxbloodRose,
+                        tilt = studioTilt
                     )
                 }
+            }
+
+            AnimatedVisibility(visible = !quietNoteText.isNullOrBlank()) {
+                Text(
+                    text = quietNoteText.orEmpty(),
+                    style = typo.bodyUi.copy(fontSize = 12.5.sp, fontStyle = FontStyle.Italic),
+                    color = seasonalPalette.accentInk,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 6.dp)
+                        .testTag("desk_quiet_season_note")
+                )
             }
 
             Spacer(modifier = Modifier.height(18.dp))
@@ -389,7 +614,75 @@ fun DeskScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Right Now vs Later quick-access banner + Zero-Typing Crumple & Toss slip
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 560.dp)
+                    .padding(horizontal = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "RIGHT NOW · NO TYPING",
+                        style = typo.stampMono.copy(fontSize = 9.sp, letterSpacing = 1.4.sp),
+                        color = colors.dustyRoseDeep
+                    )
+                    Text(
+                        text = "NOTHING SAVED",
+                        style = typo.stampMono.copy(fontSize = 8.5.sp, letterSpacing = 1.2.sp),
+                        color = colors.inkMuted
+                    )
+                }
+                Surface(
+                    onClick = {
+                        PaperHaptics.softTick(view, settings.hapticsEnabled)
+                        onOpenCard(AppDestination.CrumpleAndToss)
+                    },
+                    shape = TornSlipShape(seed = 29, tearAmplitudeDp = 2.8.dp),
+                    color = colors.cardstockPrimary,
+                    border = BorderStroke(1.dp, colors.terracotta.copy(alpha = 0.65f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .paperElevationShadow(3.dp, shape = TornSlipShape(seed = 29, tearAmplitudeDp = 2.8.dp))
+                        .paperFiberGrain()
+                        .testTag("desk_crumple_button")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Crumple & Toss",
+                                style = typo.bodyWarm.copy(fontWeight = FontWeight.SemiBold, fontSize = 15.5.sp),
+                                color = colors.inkPrimary
+                            )
+                            Text(
+                                text = "Quick snap release — no questions, no postmortem.",
+                                style = typo.bodyUi.copy(fontSize = 12.5.sp),
+                                color = colors.inkSecondary
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                            contentDescription = "Open Crumple & Toss",
+                            tint = colors.terracottaDeep,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
 
             // "Not sure which card?" Triage Kraft Paper Tag pinned with Washi Tape
             Column(
@@ -442,7 +735,7 @@ fun DeskScreen(
                     )
                 }
 
-                // Gentle 4-strip mini paper fan unfolding directly beneath
+                // Gentle grouped paper fan: Right Now (No Typing) vs Later (When Calmer)
                 AnimatedVisibility(
                     visible = showTriageFan,
                     enter = expandVertically(spring(dampingRatio = 0.78f)) + fadeIn(),
@@ -454,11 +747,44 @@ fun DeskScreen(
                             .padding(top = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        Text(
+                            text = "FOR RIGHT NOW (NO TYPING)",
+                            style = typo.stampMono.copy(fontSize = 9.sp, letterSpacing = 1.4.sp),
+                            color = colors.dustyRoseDeep,
+                            modifier = Modifier.padding(top = 2.dp, start = 4.dp)
+                        )
+                        TriagePaperStrip(
+                            quote = "“Overwhelmed / irritated right now”",
+                            target = "Take a Breather",
+                            accent = colors.dustyRose,
+                            angle = 1.0f,
+                            onClick = { onOpenCard(AppDestination.Exercise4PopupSos) }
+                        )
+                        TriagePaperStrip(
+                            quote = "“Just annoyed — want to snap & drop it”",
+                            target = "Crumple & Toss",
+                            accent = colors.terracotta,
+                            angle = -0.9f,
+                            onClick = { onOpenCard(AppDestination.CrumpleAndToss) }
+                        )
+                        TriagePaperStrip(
+                            quote = "“Low energy / withdrawn”",
+                            target = "Small Gentle Steps",
+                            accent = colors.kraftAccent,
+                            angle = 0.6f,
+                            onClick = { onOpenCard(AppDestination.Exercise3PocketDeck) }
+                        )
+                        Text(
+                            text = "FOR LATER, WHEN CALMER (WRITING)",
+                            style = typo.stampMono.copy(fontSize = 9.sp, letterSpacing = 1.4.sp),
+                            color = colors.inkMuted,
+                            modifier = Modifier.padding(top = 8.dp, start = 4.dp)
+                        )
                         TriagePaperStrip(
                             quote = "“My head is spiraling / assuming”",
                             target = "Pause & Check",
                             accent = colors.sageLeaf,
-                            angle = -1.2f,
+                            angle = -1.1f,
                             onClick = { onOpenCard(AppDestination.Exercise1Gatefold) }
                         )
                         TriagePaperStrip(
@@ -467,20 +793,6 @@ fun DeskScreen(
                             accent = colors.dustySlate,
                             angle = 0.8f,
                             onClick = { onOpenCard(AppDestination.Exercise2Accordion) }
-                        )
-                        TriagePaperStrip(
-                            quote = "“Low energy / withdrawn”",
-                            target = "Small Gentle Steps",
-                            accent = colors.terracotta,
-                            angle = -0.7f,
-                            onClick = { onOpenCard(AppDestination.Exercise3PocketDeck) }
-                        )
-                        TriagePaperStrip(
-                            quote = "“Overwhelmed / irritated right now”",
-                            target = "Take a Breather",
-                            accent = colors.dustyRose,
-                            angle = 1.1f,
-                            onClick = { onOpenCard(AppDestination.Exercise4PopupSos) }
                         )
                     }
                 }
@@ -509,6 +821,25 @@ fun DeskScreen(
             Spacer(modifier = Modifier.height(18.dp))
 
             // Secret Pocket Notes (Heartfelt Gifting Layer)
+            val showSecretSeasonGlow = cycleState.isEnabled && hasSeasonSecretNote
+            val secretShimmerX = if (showSecretSeasonGlow && !reducedMotion) {
+                val secretShimmerTransition = rememberInfiniteTransition(label = "secret_note_shimmer")
+                val x by secretShimmerTransition.animateFloat(
+                    initialValue = -0.55f,
+                    targetValue = 0.55f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(durationMillis = 4200, easing = EaseInOutSine),
+                        repeatMode = RepeatMode.Reverse
+                    ),
+                    label = "secret_note_shimmer_x"
+                )
+                x
+            } else {
+                0.15f
+            }
+            val secretBorderAlpha = if (showSecretSeasonGlow) 0.92f else 0.65f
+            val secretBorderColor = if (showSecretSeasonGlow) colors.brassHighlight else colors.antiqueBrass
+
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -522,12 +853,21 @@ fun DeskScreen(
                     },
                     shape = RoundedCornerShape(16.dp),
                     color = colors.cardstockKraft.copy(alpha = if (colors.isDark) 0.7f else 0.85f),
-                    border = BorderStroke(1.dp, colors.antiqueBrass.copy(alpha = 0.65f)),
+                    border = BorderStroke(
+                        if (showSecretSeasonGlow) 1.25.dp else 1.dp,
+                        secretBorderColor.copy(alpha = secretBorderAlpha)
+                    ),
                     modifier = Modifier
                         .testTag("secret_pocket_notes_card")
                         .fillMaxWidth()
                         .paperElevationShadow(3.dp, shape = RoundedCornerShape(16.dp))
                         .paperFiberGrain()
+                        .foilShimmer(
+                            tiltX = if (reducedMotion) 0.15f else secretShimmerX,
+                            tiltY = studioTilt.y,
+                            highlightColor = colors.brassHighlight,
+                            enabled = showSecretSeasonGlow && !reducedMotion
+                        )
                         .stitchedBorder(insetDp = 6.dp, cornerRadiusDp = 12.dp)
                 ) {
                     Row(
@@ -541,8 +881,8 @@ fun DeskScreen(
                             modifier = Modifier
                                 .size(38.dp)
                                 .clip(CircleShape)
-                                .background(colors.antiqueBrass.copy(alpha = 0.25f))
-                                .border(1.dp, colors.antiqueBrass, CircleShape),
+                                .background(colors.antiqueBrass.copy(alpha = if (showSecretSeasonGlow) 0.34f else 0.25f))
+                                .border(1.dp, secretBorderColor, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(Icons.Rounded.Favorite, contentDescription = null, tint = colors.waxOxbloodRose, modifier = Modifier.size(18.dp))
@@ -554,6 +894,20 @@ fun DeskScreen(
                                 style = typo.stampMono.copy(fontSize = 10.sp),
                                 color = colors.inkSecondary
                             )
+                            if (showSecretSeasonGlow) {
+                                Text(
+                                    text = "A warm note for today",
+                                    style = typo.bodyUi.copy(
+                                        fontSize = 11.sp,
+                                        fontStyle = FontStyle.Italic,
+                                        fontWeight = FontWeight.Medium
+                                    ),
+                                    color = if (colors.isDark) colors.brassHighlight else colors.waxOxbloodRose,
+                                    modifier = Modifier
+                                        .padding(top = 2.dp)
+                                        .testTag("desk_secret_season_whisper")
+                                )
+                            }
                         }
                         Icon(
                             Icons.AutoMirrored.Rounded.ArrowForward,
@@ -572,29 +926,6 @@ fun DeskScreen(
                     modifier = Modifier.align(Alignment.TopEnd).offset(x = (-18).dp, y = (-5).dp)
                 )
             }
-        }
-
-        // Always-Reachable Pinned Swallowtail SOS Silk Ribbon (Top-Right Edge)
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(end = 18.dp)
-                .offset(y = (-6).dp + sosPullOffset)
-                .graphicsLayer {
-                    transformOrigin = TransformOrigin(0.5f, 0f)
-                    rotationZ = ribbonSway
-                }
-                .testTag("sos_ribbon_button")
-                .minimumInteractiveComponentSize()
-                .semantics { contentDescription = "Need a moment? Pull ribbon to open calming SOS card" }
-                .clickable(role = Role.Button) { triggerSosRibbon() }
-        ) {
-            SwallowtailSilkRibbon(
-                label = "Need a moment?",
-                color = colors.dustyRose,
-                deepColor = colors.waxOxbloodRose,
-                tilt = studioTilt
-            )
         }
 
         // Calming Dusty Rose veil stretch when pulling the SOS ribbon
@@ -831,6 +1162,22 @@ private fun CraftEnvelopeCard(
                         inkColor = sealColor,
                         rotationDegrees = -2f
                     )
+                    val isImmediate = spec.paceLabel.equals("No typing", ignoreCase = true)
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (isImmediate) sealColor.copy(alpha = 0.14f) else colors.cardstockSecondary.copy(alpha = 0.85f),
+                        border = BorderStroke(
+                            0.8.dp,
+                            if (isImmediate) sealColor.copy(alpha = 0.45f) else colors.hairline
+                        )
+                    ) {
+                        Text(
+                            text = spec.paceLabel.uppercase(),
+                            style = typo.stampMono.copy(fontSize = 8.5.sp, letterSpacing = 0.7.sp),
+                            color = if (isImmediate) sealColor else colors.inkSecondary,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
                 }
 
                 // Wax seal centerpiece (except Accordion which showcases the twine bow)
@@ -861,6 +1208,23 @@ private fun CraftEnvelopeCard(
                         .padding(horizontal = 22.dp, vertical = 26.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    if (spec.highlightBadge != null) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = accentColor.copy(alpha = 0.22f),
+                            border = BorderStroke(0.8.dp, sealColor.copy(alpha = 0.48f)),
+                            modifier = Modifier
+                                .padding(bottom = 8.dp)
+                                .testTag("envelope_badge_${spec.number}")
+                        ) {
+                            Text(
+                                text = spec.highlightBadge.uppercase(),
+                                style = typo.stampMono.copy(fontSize = 8.5.sp, letterSpacing = 0.8.sp),
+                                color = sealColor,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
                     Text(
                         text = spec.title,
                         style = typo.cardCover.copy(fontSize = 26.sp),

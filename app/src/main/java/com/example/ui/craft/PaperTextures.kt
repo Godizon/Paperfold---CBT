@@ -31,61 +31,71 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.roundToInt
+
+private val paperGrainTileCache = ConcurrentHashMap<String, ImageBitmap>()
+
 /**
- * Generates and caches a seamless tileable cotton-paper grain ImageBitmap containing
- * organic stippling plus ultra-faint 1px cotton fiber flecks.
+ * Generates and caches a seamless tileable cotton-paper grain ImageBitmap globally across
+ * the process so repeated surfaces and cold-launch overlays never regenerate pixel arrays.
  */
 @Composable
 fun rememberPaperGrainTile(
     isDark: Boolean,
     alpha: Float,
     seed: Int = 104729
-): ImageBitmap = remember(isDark, alpha, seed) {
-    val size = 160
-    val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-    val rng = Random(seed)
-    val pixels = IntArray(size * size)
-    val speckLight = if (isDark) 244 else 255
-    val speckDark = if (isDark) 14 else 62
+): ImageBitmap = remember(isDark, (alpha * 100f).roundToInt(), seed) {
+    val alphaBucket = (alpha * 100f).roundToInt().coerceIn(1, 12)
+    val key = "${if (isDark) 1 else 0}_${alphaBucket}_$seed"
+    paperGrainTileCache.getOrPut(key) {
+        val resolvedAlpha = alphaBucket / 100f
+        val size = 128
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val rng = Random(seed)
+        val pixels = IntArray(size * size)
+        val speckLight = if (isDark) 244 else 255
+        val speckDark = if (isDark) 14 else 62
 
-    // Fine organic stipple
-    for (i in pixels.indices) {
-        val roll = rng.nextFloat()
-        val a = when {
-            roll > 0.72f -> (alpha * 255f * (0.35f + rng.nextFloat() * 0.65f)).toInt()
-            roll < 0.16f -> (alpha * 220f * rng.nextFloat()).toInt()
-            else -> 0
-        }.coerceIn(0, 42)
-        val shade = if (roll > 0.5f) speckLight else speckDark
-        pixels[i] = (a shl 24) or (shade shl 16) or (shade shl 8) or shade
-    }
-    bmp.setPixels(pixels, 0, size, 0, 0, size, size)
-
-    // Ultra-faint 1px cotton fibers wrapped cleanly on edges
-    val canvas = android.graphics.Canvas(bmp)
-    val fiberPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        strokeWidth = 1f
-        style = android.graphics.Paint.Style.STROKE
-        strokeCap = android.graphics.Paint.Cap.ROUND
-    }
-    repeat(36) {
-        val sx = rng.nextFloat() * size
-        val sy = rng.nextFloat() * size
-        val angle = rng.nextFloat() * Math.PI * 2.0
-        val len = 6f + rng.nextFloat() * 14f
-        val ex = sx + (cos(angle) * len).toFloat()
-        val ey = sy + (sin(angle) * len).toFloat()
-        val isLightFiber = rng.nextBoolean()
-        val fiberAlpha = ((alpha * 255f) * (0.55f + rng.nextFloat() * 0.45f)).toInt().coerceIn(4, 24)
-        fiberPaint.color = if (isLightFiber) {
-            android.graphics.Color.argb(fiberAlpha, speckLight, speckLight, speckLight)
-        } else {
-            android.graphics.Color.argb(fiberAlpha, speckDark, speckDark, speckDark)
+        // Fine organic stipple
+        for (i in pixels.indices) {
+            val roll = rng.nextFloat()
+            val a = when {
+                roll > 0.72f -> (resolvedAlpha * 255f * (0.35f + rng.nextFloat() * 0.65f)).toInt()
+                roll < 0.16f -> (resolvedAlpha * 220f * rng.nextFloat()).toInt()
+                else -> 0
+            }.coerceIn(0, 42)
+            val shade = if (roll > 0.5f) speckLight else speckDark
+            pixels[i] = (a shl 24) or (shade shl 16) or (shade shl 8) or shade
         }
-        canvas.drawLine(sx, sy, ex, ey, fiberPaint)
-    }
+        bmp.setPixels(pixels, 0, size, 0, 0, size, size)
 
-    bmp.asImageBitmap()
+        // Ultra-faint 1px cotton fibers wrapped cleanly on edges
+        val canvas = android.graphics.Canvas(bmp)
+        val fiberPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            strokeWidth = 1f
+            style = android.graphics.Paint.Style.STROKE
+            strokeCap = android.graphics.Paint.Cap.ROUND
+        }
+        repeat(28) {
+            val sx = rng.nextFloat() * size
+            val sy = rng.nextFloat() * size
+            val angle = rng.nextFloat() * Math.PI * 2.0
+            val len = 6f + rng.nextFloat() * 14f
+            val ex = sx + (cos(angle) * len).toFloat()
+            val ey = sy + (sin(angle) * len).toFloat()
+            val isLightFiber = rng.nextBoolean()
+            val fiberAlpha = ((resolvedAlpha * 255f) * (0.55f + rng.nextFloat() * 0.45f)).toInt().coerceIn(4, 24)
+            fiberPaint.color = if (isLightFiber) {
+                android.graphics.Color.argb(fiberAlpha, speckLight, speckLight, speckLight)
+            } else {
+                android.graphics.Color.argb(fiberAlpha, speckDark, speckDark, speckDark)
+            }
+            canvas.drawLine(sx, sy, ex, ey, fiberPaint)
+        }
+
+        bmp.asImageBitmap()
+    }
 }
 
 /**

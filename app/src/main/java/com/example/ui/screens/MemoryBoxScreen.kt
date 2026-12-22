@@ -88,6 +88,7 @@ import com.example.data.ActivityCompletionEntity
 import com.example.data.RegulationSessionEntity
 import com.example.data.ThoughtCheckEntity
 import com.example.data.ThoughtRecordEntity
+import com.example.data.cycle.CycleSeason
 import com.example.data.fromJsonArrayString
 import com.example.ui.cards.BrassShredderStripEffect
 import com.example.ui.cards.TornSlipShredDialog
@@ -120,25 +121,35 @@ private enum class MemoryFilter(val label: String) {
 private sealed interface MemoryItem {
     val sortKey: Long
     val uniqueId: String
+    val cycleDay: Int?
+    val cycleSeason: String?
 
     data class Check(val data: ThoughtCheckEntity) : MemoryItem {
         override val sortKey get() = data.createdAt
         override val uniqueId get() = "chk_${data.id}"
+        override val cycleDay get() = data.cycleDay
+        override val cycleSeason get() = data.cycleSeason
     }
 
     data class Record(val data: ThoughtRecordEntity) : MemoryItem {
         override val sortKey get() = data.createdAt
         override val uniqueId get() = "rec_${data.id}"
+        override val cycleDay get() = data.cycleDay
+        override val cycleSeason get() = data.cycleSeason
     }
 
     data class Step(val data: ActivityCompletionEntity) : MemoryItem {
         override val sortKey get() = data.completedAt
         override val uniqueId get() = "stp_${data.id}"
+        override val cycleDay get() = data.cycleDay
+        override val cycleSeason get() = data.cycleSeason
     }
 
     data class Breath(val data: RegulationSessionEntity) : MemoryItem {
         override val sortKey get() = data.createdAt
         override val uniqueId get() = "brt_${data.id}"
+        override val cycleDay get() = data.cycleDay
+        override val cycleSeason get() = data.cycleSeason
     }
 }
 
@@ -154,7 +165,8 @@ fun MemoryBoxScreen(
     onDeleteCompletion: (Long) -> Unit,
     onDeleteSession: (Long) -> Unit,
     modifier: Modifier = Modifier,
-    hapticsEnabled: Boolean = true
+    hapticsEnabled: Boolean = true,
+    cycleModeEnabled: Boolean = false
 ) {
     val colors = PaperStudio.colors
     val typo = PaperStudio.typography
@@ -565,6 +577,7 @@ fun MemoryBoxScreen(
                             meta = meta,
                             formattedDate = dateFormat.format(Date(item.sortKey)),
                             hapticsEnabled = hapticsEnabled,
+                            showSeasonDot = cycleModeEnabled,
                             onOpen = {
                                 PaperHaptics.claspClick(view, hapticsEnabled)
                                 openedItem = item
@@ -645,6 +658,13 @@ fun MemoryBoxScreen(
                         }
                     }
 
+                    if (cycleModeEnabled) {
+                        SeasonMarkerPill(
+                            cycleDay = item.cycleDay,
+                            cycleSeasonRaw = item.cycleSeason
+                        )
+                    }
+
                     when (item) {
                         is MemoryItem.Check -> {
                             Text("Pause & Check", style = typo.cardCover, color = colors.inkPrimary)
@@ -715,6 +735,7 @@ private fun SwipeableSealedEnvelopeRow(
     meta: EnvelopeMeta,
     formattedDate: String,
     hapticsEnabled: Boolean,
+    showSeasonDot: Boolean,
     onOpen: () -> Unit,
     onRequestShred: () -> Unit,
     modifier: Modifier = Modifier
@@ -835,6 +856,15 @@ private fun SwipeableSealedEnvelopeRow(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+                    if (showSeasonDot) {
+                        SeasonMarkerPill(
+                            cycleDay = item.cycleDay,
+                            cycleSeasonRaw = item.cycleSeason,
+                            modifier = Modifier
+                                .padding(top = 3.dp)
+                                .testTag("memory_season_dot_${item.uniqueId}")
+                        )
+                    }
                 }
 
                 IconButton(onClick = onRequestShred) {
@@ -847,6 +877,56 @@ private fun SwipeableSealedEnvelopeRow(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SeasonMarkerPill(
+    cycleDay: Int?,
+    cycleSeasonRaw: String?,
+    modifier: Modifier = Modifier
+) {
+    val season = CycleSeason.fromStored(cycleSeasonRaw)?.takeIf { it != CycleSeason.CLASSIC }
+    if (cycleDay == null && season == null) return
+    val colors = PaperStudio.colors
+    val typo = PaperStudio.typography
+    val shortSeason = when (season) {
+        CycleSeason.REST_HEARTH -> "REST"
+        CycleSeason.FRESH_SHEET -> "FRESH"
+        CycleSeason.FULL_BLOOM -> "BLOOM"
+        CycleSeason.SOFT_DUSK -> "DUSK"
+        else -> null
+    }
+    val dotColor = when (season) {
+        CycleSeason.REST_HEARTH -> if (colors.isDark) Color(0xFFD89AA0) else colors.waxOxbloodRose
+        CycleSeason.FRESH_SHEET -> colors.sageLeafDeep
+        CycleSeason.FULL_BLOOM -> colors.antiqueBrass
+        CycleSeason.SOFT_DUSK -> if (colors.isDark) Color(0xFFD3B8DE) else colors.dustyRoseDeep
+        else -> colors.antiqueBrass
+    }
+    val label = buildList {
+        if (cycleDay != null && cycleDay > 0) add("D$cycleDay")
+        if (shortSeason != null) add(shortSeason)
+    }.joinToString(" · ")
+    if (label.isEmpty()) return
+
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(dotColor.copy(alpha = 0.85f))
+        )
+        Text(
+            text = label,
+            style = typo.stampMono.copy(fontSize = 8.2.sp, letterSpacing = 0.6.sp),
+            color = colors.inkMuted,
+            maxLines = 1
+        )
     }
 }
 
