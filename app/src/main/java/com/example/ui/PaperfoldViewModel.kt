@@ -33,7 +33,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-enum class DeskTab { DESK, MEMORY_BOX, SETTINGS }
+enum class DeskTab { DESK, MEMORY_BOX, ALMANAC, SETTINGS }
 
 sealed interface AppDestination {
     data object Home : AppDestination
@@ -88,15 +88,18 @@ class PaperfoldViewModel(application: Application) : AndroidViewModel(applicatio
     val pendingRestTicket: StateFlow<Boolean> = _pendingRestTicket.asStateFlow()
 
     fun openAlmanac() {
-        _showAlmanacSheet.value = true
+        _showAlmanacSheet.value = false
+        _selectedTab.value = DeskTab.ALMANAC
     }
 
     fun closeAlmanac() {
         _showAlmanacSheet.value = false
+        _selectedTab.value = DeskTab.DESK
     }
 
     fun openGentleRestTicketFromAlmanac() {
         _showAlmanacSheet.value = false
+        _selectedTab.value = DeskTab.DESK
         _pendingRestTicket.value = true
         _destination.value = AppDestination.Exercise3PocketDeck
     }
