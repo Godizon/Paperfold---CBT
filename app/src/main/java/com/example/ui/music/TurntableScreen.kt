@@ -23,6 +23,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -81,6 +82,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -743,164 +746,220 @@ fun TurntableScreen(
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
 
-                    // Hero Spinning Vinyl & Antique Brass Tonearm
-                    VintageVinylTurntable(
-                        isPlaying = playerState.isPlaying,
-                        albumArtBitmap = playerState.albumArtBitmap,
-                        hapticsEnabled = settings.hapticsEnabled,
-                        onTogglePlay = { musicEngine.togglePlayPause() }
-                    )
-
-                    // Track Title Strip + discreet monospace source badge
-                    Column(
-                        modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    // Wide vintage console: spinning record at left, taped sleeve and metadata at right.
+                    Surface(
+                        shape = RoundedCornerShape(25.dp),
+                        color = colors.cardstockPrimary,
+                        border = BorderStroke(1.2.dp, colors.hairline),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 560.dp)
+                            .paperElevationShadow(7.dp, shape = RoundedCornerShape(25.dp))
+                            .paperFiberGrain()
+                            .stitchedBorder(insetDp = 8.dp, cornerRadiusDp = 18.dp)
                     ) {
-                        Text(
-                            text = playerState.title.ifBlank { "Ready to spin a quiet record" },
-                            style = typo.cardCover.copy(fontSize = 22.sp),
-                            color = colors.inkPrimary,
-                            textAlign = TextAlign.Center,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = playerState.artist.ifBlank {
-                                if (musicEngine.isSpotifyAvailable) "Tap Play or glide back to Crate"
-                                else "Pick a local track or cozy rain"
-                            },
-                            style = typo.bodyWarm.copy(fontSize = 14.5.sp, fontStyle = FontStyle.Italic),
-                            color = colors.inkSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .border(0.8.dp, colors.antiqueBrass.copy(alpha = 0.65f), RoundedCornerShape(6.dp))
-                                .background(colors.cardstockPrimary.copy(alpha = 0.7f))
-                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                text = if (playerState.source == MusicSource.SPOTIFY) "SPOTIFY" else "LOCAL",
-                                style = typo.stampMono.copy(fontSize = 8.5.sp, letterSpacing = 1.2.sp),
-                                color = colors.inkSecondary
+                            VintageVinylTurntable(
+                                isPlaying = playerState.isPlaying,
+                                albumArtBitmap = playerState.albumArtBitmap,
+                                hapticsEnabled = settings.hapticsEnabled,
+                                onTogglePlay = { musicEngine.togglePlayPause() },
+                                modifier = Modifier.width(205.dp)
                             )
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(5.dp))
+                                    .background(colors.cardstockSecondary)
+                                    .border(1.dp, colors.hairline, RoundedCornerShape(5.dp))
+                                    .padding(horizontal = 7.dp, vertical = 9.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(48.dp)
+                                        .height(13.dp)
+                                        .graphicsLayer { rotationZ = -3f }
+                                        .background(colors.dustyRose.copy(alpha = 0.48f))
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .aspectRatio(0.92f)
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(colors.cardstockPrimary)
+                                        .border(1.dp, colors.hairline)
+                                ) {
+                                    playerState.albumArtBitmap?.let { bitmap ->
+                                        Image(
+                                            bitmap = bitmap.asImageBitmap(),
+                                            contentDescription = "Album artwork",
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    } ?: Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                        Text("♫", style = typo.displayTitle.copy(fontSize = 34.sp), color = colors.antiqueBrass)
+                                    }
+                                }
+                                Text(
+                                    playerState.title.ifBlank { "A quiet record" },
+                                    style = typo.cardCover.copy(fontSize = 17.sp),
+                                    color = colors.inkPrimary,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    playerState.artist.ifBlank { "Paperfold listening room" },
+                                    style = typo.bodyWarm.copy(fontSize = 12.sp, fontStyle = FontStyle.Italic),
+                                    color = colors.inkSecondary,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .border(0.8.dp, colors.antiqueBrass.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
+                                        .background(colors.cardstockPrimary)
+                                        .padding(horizontal = 7.dp, vertical = 3.dp)
+                                ) {
+                                    Text(
+                                        if (playerState.source == MusicSource.SPOTIFY) "● SPOTIFY" else "● LOCAL",
+                                        style = typo.stampMono.copy(fontSize = 7.5.sp, letterSpacing = 0.7.sp),
+                                        color = colors.inkSecondary,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
                         }
                     }
 
-                    // Layered lyric sheet: a tactile paper surface between the record and transport.
-                    Surface(
-                        onClick = {
-                            PaperHaptics.paperSelect(view, settings.hapticsEnabled)
-                            lyricsExpanded = !lyricsExpanded
-                        },
-                        shape = RoundedCornerShape(topStart = 7.dp, topEnd = 7.dp, bottomStart = 3.dp, bottomEnd = 3.dp),
-                        color = colors.cardstockPrimary.copy(alpha = 0.96f),
-                        border = BorderStroke(1.dp, colors.hairline),
+                    // Overlapping torn-edge lyric papers with a rose backing sheet and brass bookmark.
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .widthIn(max = 520.dp)
+                            .widthIn(max = 560.dp)
                             .testTag("turntable_lyric_sheet")
+                            .clickable {
+                                PaperHaptics.paperSelect(view, settings.hapticsEnabled)
+                                lyricsExpanded = !lyricsExpanded
+                            }
                     ) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(start = 7.dp, end = 2.dp, top = 8.dp, bottom = 5.dp)
+                                .height(if (lyricsExpanded) 260.dp else 188.dp)
+                                .graphicsLayer { rotationZ = 1.1f }
+                                .clip(RoundedCornerShape(7.dp))
+                                .background(colors.dustyRose.copy(alpha = 0.52f))
+                        )
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(start = 3.dp, end = 7.dp, top = 4.dp, bottom = 8.dp)
+                                .height(if (lyricsExpanded) 260.dp else 188.dp)
+                                .graphicsLayer { rotationZ = -0.7f }
+                                .clip(RoundedCornerShape(7.dp))
+                                .background(colors.cardstockSecondary)
+                                .border(1.dp, colors.hairline, RoundedCornerShape(7.dp))
+                        )
                         Column(
-                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 2.dp)
+                                .height(if (lyricsExpanded) 260.dp else 188.dp)
+                                .clip(RoundedCornerShape(7.dp))
+                                .background(colors.cardstockPrimary)
+                                .paperFiberGrain(seed = 241)
+                                .border(1.dp, colors.hairline, RoundedCornerShape(7.dp))
+                                .padding(horizontal = 18.dp, vertical = 13.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(9.dp)
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
+                                Text("Lyrics", style = typo.cardCover.copy(fontSize = 23.sp, fontStyle = FontStyle.Italic), color = colors.inkPrimary)
                                 Text(
-                                    "Lyrics",
-                                    style = typo.cardCover.copy(fontSize = 21.sp, fontStyle = FontStyle.Italic),
-                                    color = colors.inkPrimary
-                                )
-                                Text(
-                                    "LYRIC SHEET",
-                                    style = typo.stampMono.copy(fontSize = 8.sp, letterSpacing = 1.sp),
+                                    when (lyricsState?.status) {
+                                        LyricsStatus.SYNCED -> "● SYNCED"
+                                        LyricsStatus.PLAIN -> "● PLAIN"
+                                        LyricsStatus.INSTRUMENTAL -> "● INSTRUMENTAL"
+                                        LyricsStatus.LOADING -> "○ LOADING"
+                                        else -> "○ NOT FOUND"
+                                    },
+                                    style = typo.stampMono.copy(fontSize = 8.sp, letterSpacing = 0.7.sp),
                                     color = colors.antiqueBrass
                                 )
                             }
-                            val lyrics = lyricsState
-                            val currentLineIndex = lyrics?.lines?.indexOfLast { it.timeMs <= playerState.positionMs } ?: -1
-                            val currentLine = lyrics?.lines?.getOrNull(currentLineIndex)
-                            val statusLabel = when (lyrics?.status) {
-                                LyricsStatus.LOADING -> "LOADING"
-                                LyricsStatus.SYNCED -> "SYNCED"
-                                LyricsStatus.PLAIN -> "PLAIN"
-                                LyricsStatus.INSTRUMENTAL -> "INSTRUMENTAL"
-                                LyricsStatus.NOT_FOUND -> "NOT FOUND"
-                                null -> "WAITING"
+                            val currentLineIndex = lyricsState?.lines?.indexOfLast { it.timeMs <= playerState.positionMs } ?: -1
+                            val lines = lyricsState?.lines.orEmpty()
+                            val visibleLines = if (lyricsExpanded) {
+                                lines.drop((currentLineIndex - 2).coerceAtLeast(0)).take(7)
+                            } else {
+                                (-1..3).mapNotNull { lines.getOrNull(currentLineIndex + it) }.take(5)
                             }
-                            Text(
-                                when (lyrics?.status) {
-                                    LyricsStatus.LOADING -> "Finding the words for this record…"
-                                    LyricsStatus.SYNCED -> "Synchronized to the turning record."
-                                    LyricsStatus.PLAIN -> "A printed lyric sheet, without timing."
-                                    LyricsStatus.INSTRUMENTAL -> "An instrumental pressing."
-                                    LyricsStatus.NOT_FOUND -> "No lyric sheet found for this track."
-                                    null -> "A little paper for the words."
-                                },
-                                style = typo.bodyWarm.copy(fontSize = 13.sp, fontStyle = FontStyle.Italic),
-                                color = colors.inkSecondary,
-                                textAlign = TextAlign.Center
-                            )
-                            Text(
-                                statusLabel,
-                                style = typo.stampMono.copy(fontSize = 8.sp, letterSpacing = 1.sp),
-                                color = colors.antiqueBrass
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(1.dp)
-                                    .background(colors.antiqueBrass.copy(alpha = 0.28f))
-                            )
-                            when (lyrics?.status) {
+                            when (lyricsState?.status) {
                                 LyricsStatus.SYNCED -> {
-                                    val visibleLines = lyrics?.lines.orEmpty().let { lines ->
-                                        if (lyricsExpanded) lines.drop((currentLineIndex - 2).coerceAtLeast(0)).take(7)
-                                        else listOfNotNull(lines.getOrNull(currentLineIndex - 1), currentLine, lines.getOrNull(currentLineIndex + 1))
-                                    }
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        visibleLines.forEach { line ->
-                                            val active = line == currentLine
+                                    Spacer(Modifier.height(1.dp))
+                                    visibleLines.forEachIndexed { index, line ->
+                                        val active = line == lines.getOrNull(currentLineIndex)
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .then(if (active) Modifier.background(colors.dustyRose.copy(alpha = 0.40f), RoundedCornerShape(18.dp)) else Modifier)
+                                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
                                             Text(
-                                                line.text.ifBlank { " " },
-                                                style = typo.cardCover.copy(fontSize = if (active) 19.sp else 15.sp),
-                                                color = if (active) colors.inkPrimary else colors.inkMuted.copy(alpha = 0.72f),
-                                                textAlign = TextAlign.Center
+                                                line.text,
+                                                style = typo.cardCover.copy(fontSize = if (active) 17.sp else 14.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal),
+                                                color = if (active) colors.inkPrimary else colors.inkMuted.copy(alpha = 0.82f),
+                                                textAlign = TextAlign.Center,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
                                     }
                                 }
                                 LyricsStatus.PLAIN -> Text(
-                                    lyrics?.plainLyrics.orEmpty(),
-                                    style = typo.cardCover.copy(fontSize = 16.sp),
+                                    lyricsState?.plainLyrics.orEmpty(),
+                                    style = typo.cardCover.copy(fontSize = 15.sp),
                                     color = colors.inkPrimary,
-                                    textAlign = TextAlign.Center
+                                    textAlign = TextAlign.Center,
+                                    maxLines = if (lyricsExpanded) 8 else 3,
+                                    overflow = TextOverflow.Ellipsis
                                 )
-                                LyricsStatus.INSTRUMENTAL -> Text("♪", style = typo.displayTitle.copy(fontSize = 28.sp), color = colors.antiqueBrass)
+                                LyricsStatus.INSTRUMENTAL -> Text("♪", style = typo.displayTitle.copy(fontSize = 30.sp), color = colors.antiqueBrass)
                                 LyricsStatus.LOADING, LyricsStatus.NOT_FOUND, null -> Text(
-                                    if (lyrics?.status == LyricsStatus.LOADING) "The paper is being prepared…" else "This record has no available lyric sheet yet.",
+                                    if (lyricsState?.status == LyricsStatus.LOADING) "Preparing this little lyric sheet…" else "No lyric sheet found for this record.",
                                     style = typo.cardCover.copy(fontSize = 15.sp),
                                     color = colors.inkMuted,
                                     textAlign = TextAlign.Center
                                 )
                             }
-                            Text(
-                                if (lyricsExpanded) "FOLD AWAY  ⌃" else "TAP TO UNFOLD  ⌄",
-                                style = typo.stampMono.copy(fontSize = 8.sp, letterSpacing = 1.sp),
-                                color = colors.antiqueBrass
-                            )
+                            Spacer(Modifier.weight(1f, fill = false))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    if (lyricsExpanded) "FOLD AWAY  ⌃" else "TAP TO UNFOLD  ⌄",
+                                    style = typo.stampMono.copy(fontSize = 8.sp, letterSpacing = 1.sp),
+                                    color = colors.antiqueBrass
+                                )
+                                Text("♧", style = typo.cardCover.copy(fontSize = 23.sp), color = colors.antiqueBrass)
+                            }
                         }
                     }
 
