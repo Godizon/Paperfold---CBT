@@ -173,9 +173,9 @@ fun VintageVinylTurntable(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(16.dp)
+                .padding(10.dp)
         ) {
-            val discSize = minOf(maxWidth, maxHeight) * 0.84f
+            val discSize = minOf(maxWidth, maxHeight) * 0.96f
             val labelSize = discSize * 0.37f
 
             // Inner cotton mat recess
