@@ -59,7 +59,8 @@ data class MusicCatalogItem(
     val durationMs: Long = 0L,
     val isPlayable: Boolean = true,
     val artistName: String = "",
-    val albumId: String? = null
+    val albumId: String? = null,
+    val albumName: String = ""
 )
 
 data class SpotifyTopArtist(
