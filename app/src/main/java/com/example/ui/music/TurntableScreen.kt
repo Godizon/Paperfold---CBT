@@ -817,7 +817,7 @@ fun TurntableScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        playerState.artist.ifBlank { "Paperfold listening room" },
+                                        playerState.albumName.ifBlank { playerState.artist.ifBlank { "Paperfold listening room" } },
                                         style = typo.bodyWarm.copy(fontSize = 12.sp, fontStyle = FontStyle.Italic),
                                         color = colors.inkSecondary,
                                         textAlign = TextAlign.Center,
