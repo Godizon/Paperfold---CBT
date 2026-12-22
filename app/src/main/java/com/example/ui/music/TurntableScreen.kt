@@ -929,6 +929,15 @@ fun TurntableScreen(
                                 .background(Color(0xFFDECBB8))
                                 .border(1.dp, Color(0xFFCBBBA4), TornPaperShape(roughness = 2.0f))
                         )
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 2.dp)
+                                .height(if (lyricsExpanded) 280.dp else 218.dp)
+                                .offset(x = 3.dp, y = 3.dp)
+                                .clip(TornPaperShape(roughness = 2.2f))
+                                .background(Color(0xFF6B5140).copy(alpha = 0.15f))
+                        )
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -936,7 +945,7 @@ fun TurntableScreen(
                                 .height(if (lyricsExpanded) 280.dp else 218.dp)
                                 .clip(TornPaperShape(roughness = 2.2f))
                                 .background(if (colors.isDark) Color(0xFF352E2A) else Color(0xFFFAF6F0))
-                                .paperFiberGrain(seed = 241)
+                                .paperFiberGrain(alpha = 0.035f, seed = 241)
                                 .border(1.dp, Color(0xFFD2C1A9), TornPaperShape(roughness = 2.2f))
                                 .padding(horizontal = 18.dp, vertical = 13.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -975,7 +984,7 @@ fun TurntableScreen(
                                     }
                                 }
                             }
-                            val currentLineIndex = lyricsState?.lines?.indexOfLast { it.timeMs <= lyricClockPositionMs } ?: -1
+                            val currentLineIndex = lyricsState?.lines?.indexOfLast { it.timeMs <= lyricClockPositionMs && it.text.isNotBlank() } ?: -1
                             val lines = lyricsState?.lines.orEmpty()
                             val centerLine = if (currentLineIndex < 0) 2 else currentLineIndex
                             val lineOffsets = if (lyricsExpanded) -3..3 else -2..2
