@@ -806,19 +806,9 @@ fun TurntableScreen(
                                             .fillMaxWidth()
                                             .weight(1f)
                                             .clip(RoundedCornerShape(2.dp))
-                                            .background(colors.cardstockPrimary)
                                             .border(1.dp, colors.hairline)
                                     ) {
-                                        playerState.albumArtBitmap?.let { bitmap ->
-                                            Image(
-                                                bitmap = bitmap.asImageBitmap(),
-                                                contentDescription = "Album artwork",
-                                                contentScale = ContentScale.Crop,
-                                                modifier = Modifier.fillMaxSize()
-                                            )
-                                        } ?: Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                            Text("♫", style = typo.displayTitle.copy(fontSize = 34.sp), color = colors.antiqueBrass)
-                                        }
+                                        SleeveLandscape(Modifier.fillMaxSize())
                                     }
                                     Text(
                                         playerState.title.ifBlank { "A quiet record" },
@@ -1602,6 +1592,41 @@ private fun PressedFlowerSprig(modifier: Modifier = Modifier) {
             drawOval(petal, topLeft = Offset(x - rx, y - ry), size = androidx.compose.ui.geometry.Size(rx * 2f, ry * 2f))
         }
         drawCircle(Color(0xFF9B7041), radius = size.width * 0.055f, center = center)
+    }
+}
+
+
+
+@Composable
+private fun SleeveLandscape(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        drawRect(
+            brush = Brush.verticalGradient(
+                listOf(Color(0xFF765C65), Color(0xFFA77A7D), Color(0xFFD1A0A0))
+            )
+        )
+        val dark = Color(0xFF35272A)
+        val baseY = size.height * 0.91f
+        drawLine(dark, Offset(size.width * 0.28f, baseY), Offset(size.width * 0.43f, size.height * 0.42f), 2.2.dp.toPx())
+        drawLine(dark, Offset(size.width * 0.43f, size.height * 0.64f), Offset(size.width * 0.61f, size.height * 0.34f), 1.6.dp.toPx())
+        drawLine(dark, Offset(size.width * 0.49f, size.height * 0.56f), Offset(size.width * 0.34f, size.height * 0.39f), 1.2.dp.toPx())
+        drawLine(dark, Offset(size.width * 0.57f, size.height * 0.47f), Offset(size.width * 0.77f, size.height * 0.30f), 1.4.dp.toPx())
+        drawLine(dark, Offset(size.width * 0.72f, baseY), Offset(size.width * 0.78f, size.height * 0.47f), 1.8.dp.toPx())
+        drawLine(dark, Offset(size.width * 0.78f, size.height * 0.60f), Offset(size.width * 0.92f, size.height * 0.45f), 1.1.dp.toPx())
+        drawLine(dark, Offset(size.width * 0.78f, size.height * 0.64f), Offset(size.width * 0.66f, size.height * 0.48f), 1.1.dp.toPx())
+        for (i in 0 until 55) {
+            val x = size.width * (0.52f + (i % 11) * 0.043f)
+            val y = size.height * (0.39f + ((i * 17) % 43) / 100f)
+            drawCircle(dark.copy(alpha = 0.78f), radius = (1.0f + (i % 3) * 0.55f).dp.toPx(), center = Offset(x, y))
+        }
+        drawRect(
+            brush = Brush.verticalGradient(
+                0f to Color.Transparent,
+                1f to Color(0xFF30242A).copy(alpha = 0.26f),
+                startY = size.height * 0.70f,
+                endY = size.height
+            )
+        )
     }
 }
 
