@@ -60,7 +60,18 @@ class MusicEngine(
                 artistName = row.artist.substringBefore(",").trim()
             )
         }
-        (memory + persisted).distinctBy { it.uri }.take(20)
+        val persistedByUri = persisted.associateBy { it.uri }
+        val optimistic = memory.map { item ->
+            val stored = persistedByUri[item.uri]
+            item.copy(
+                artworkUrl = item.artworkUrl ?: stored?.artworkUrl,
+                durationMs = item.durationMs.takeIf { it > 0L } ?: (stored?.durationMs ?: 0L),
+                albumName = item.albumName.ifBlank { stored?.albumName.orEmpty() }
+            )
+        }
+        (optimistic + persisted.filterNot { stored -> memory.any { it.uri == stored.uri } })
+            .distinctBy { it.uri }
+            .take(20)
     }.stateIn(
         scope = scope,
         started = SharingStarted.Eagerly,
@@ -72,7 +83,6 @@ class MusicEngine(
     private val _selectedMoodStampId = MutableStateFlow("soft_and_slow")
     private val _isLoadingMoodCrate = MutableStateFlow(false)
     private var crateLoadedOnce = false
-    private var lastRecordedUri: String = ""
 
     private var sleepTimerJob: Job? = null
     private var positionTickerJob: Job? = null
@@ -166,7 +176,6 @@ class MusicEngine(
                             if (idx >= 0) queue.toMutableList().apply { removeAt(idx) } else queue
                         }
                     }
-                    lastRecordedUri = uri
                 }
                 previousUri = uri
                 previousPositionMs = player.positionMs
