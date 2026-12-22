@@ -880,8 +880,8 @@ fun TurntableScreen(
                                 .padding(start = 7.dp, end = 2.dp, top = 8.dp, bottom = 5.dp)
                                 .height(if (lyricsExpanded) 280.dp else 218.dp)
                                 .graphicsLayer { rotationZ = 1.1f }
-                                .clip(TornPaperShape(roughness = 4.5f))
-                                .background(colors.dustyRose.copy(alpha = 0.52f))
+                                .clip(TornPaperShape(roughness = 8.5f))
+                                .background(Color(0xFFD9B5AE).copy(alpha = 0.78f))
                         )
                         Box(
                             Modifier
@@ -889,19 +889,20 @@ fun TurntableScreen(
                                 .padding(start = 3.dp, end = 7.dp, top = 4.dp, bottom = 8.dp)
                                 .height(if (lyricsExpanded) 280.dp else 218.dp)
                                 .graphicsLayer { rotationZ = -0.7f }
-                                .clip(TornPaperShape(roughness = 5.5f))
-                                .background(colors.cardstockSecondary)
-                                .border(1.dp, colors.hairline, TornPaperShape(roughness = 4.5f))
+                                .clip(TornPaperShape(roughness = 9f))
+                                .background(Color(0xFFE9DCC9))
+                                .border(1.dp, Color(0xFFCBBBA4), TornPaperShape(roughness = 8f))
                         )
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 10.dp, vertical = 2.dp)
                                 .height(if (lyricsExpanded) 280.dp else 218.dp)
-                                .clip(TornPaperShape(roughness = 6.5f))
-                                .background(colors.cardstockPrimary)
+                                .clip(TornPaperShape(roughness = 10f))
+                                .background(if (colors.isDark) colors.cardstockPrimary else Color(0xFFF5EBDD))
                                 .paperFiberGrain(seed = 241)
-                                .border(1.dp, colors.hairline, TornPaperShape(roughness = 4.5f))
+                                .paperElevationShadow(5.dp, shape = TornPaperShape(roughness = 10f))
+                                .border(1.dp, Color(0xFFD2C1A9), TornPaperShape(roughness = 9f))
                                 .padding(horizontal = 18.dp, vertical = 13.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(3.dp)
