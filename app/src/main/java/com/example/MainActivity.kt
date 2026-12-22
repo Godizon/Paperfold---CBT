@@ -732,7 +732,13 @@ private fun PaperfoldButterflySurprise(
         if (!enabled) return@LaunchedEffect
         // Count down only while Paperfold is visible. Switching apps pauses the
         // remaining wait; returning resumes it instead of triggering a missed surprise.
-        var remainingWaitMs = Random.nextLong(35_000L, 155_000L)
+        // Make the first surprise arrive soon after launch so users can verify
+        // the feature; later appearances remain occasional and unpredictable.
+        var remainingWaitMs = if (cycleSeed == 0) {
+            Random.nextLong(8_000L, 18_000L)
+        } else {
+            Random.nextLong(45_000L, 120_000L)
+        }
         while (remainingWaitMs > 0L) {
             if (appInForeground) {
                 val stepMs = minOf(100L, remainingWaitMs)
@@ -755,7 +761,8 @@ private fun PaperfoldButterflySurprise(
         resting = true
         sound.playWaxCrack(volume = 0.28f)
         PaperHaptics.paperSettle(view, hapticsEnabled)
-        delay(Random.nextLong(9_000L, 27_000L))
+        // Keep the note around long enough to notice without making it intrusive.
+        delay(Random.nextLong(30_000L, 45_000L))
         resting = false
         sound.playPaperFold(volume = 0.34f)
         progress.animateTo(
