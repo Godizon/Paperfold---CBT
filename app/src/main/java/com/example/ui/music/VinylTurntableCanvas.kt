@@ -256,6 +256,19 @@ fun VintageVinylTurntable(
                                     r += radius * 0.026f
                                     idx++
                                 }
+                                // The reflection is part of the vinyl surface itself, so it turns
+                                // with the grooves and label as one physical record.
+                                val sheenBrush = Brush.sweepGradient(
+                                    0.00f to Color.Transparent,
+                                    0.08f to Color(0xFFF6EBD8).copy(alpha = if (colors.isDark) 0.075f else 0.11f),
+                                    0.18f to Color.Transparent,
+                                    0.50f to Color.Transparent,
+                                    0.58f to Color(0xFFF6EBD8).copy(alpha = if (colors.isDark) 0.045f else 0.07f),
+                                    0.68f to Color.Transparent,
+                                    1.00f to Color.Transparent,
+                                    center = center
+                                )
+                                drawCircle(brush = sheenBrush, radius = radius * 0.96f, center = center)
                                 // Subtle warm outer rim bevel
                                 drawCircle(
                                     color = colors.antiqueBrass.copy(alpha = 0.16f),
@@ -263,32 +276,6 @@ fun VintageVinylTurntable(
                                     center = center,
                                     style = Stroke(width = 1.1f)
                                 )
-                            }
-                        }
-                ) {}
-
-                // Counter-rotating soft diagonal window-light sheen (stationary light source feel)
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            rotationZ = if (reducedMotion) 0f else (-spinAngleDeg * 0.05f)
-                        }
-                        .drawWithCache {
-                            val center = Offset(size.width / 2f, size.height / 2f)
-                            val radius = size.minDimension / 2f
-                            val sheenBrush = Brush.sweepGradient(
-                                0.00f to Color.Transparent,
-                                0.08f to Color(0xFFF6EBD8).copy(alpha = if (colors.isDark) 0.11f else 0.16f),
-                                0.18f to Color.Transparent,
-                                0.50f to Color.Transparent,
-                                0.58f to Color(0xFFF6EBD8).copy(alpha = if (colors.isDark) 0.09f else 0.13f),
-                                0.68f to Color.Transparent,
-                                1.00f to Color.Transparent,
-                                center = center
-                            )
-                            onDrawBehind {
-                                drawCircle(brush = sheenBrush, radius = radius * 0.96f, center = center)
                             }
                         }
                 ) {}
