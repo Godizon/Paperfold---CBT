@@ -705,6 +705,7 @@ private fun PaperfoldButterflySurprise(
     val view = LocalView.current
     val progress = remember { Animatable(0f) }
     var resting by androidx.compose.runtime.remember { mutableStateOf(false) }
+    var noteRevealed by androidx.compose.runtime.remember { mutableStateOf(false) }
     var cycleSeed by androidx.compose.runtime.remember { mutableIntStateOf(0) }
     var restX by androidx.compose.runtime.remember { mutableStateOf(0f) }
     var restY by androidx.compose.runtime.remember { mutableStateOf(0f) }
@@ -762,6 +763,7 @@ private fun PaperfoldButterflySurprise(
         restY = Random.nextFloat().coerceIn(0.16f, 0.68f)
         flightDirection = if (Random.nextBoolean()) 1 else -1
         resting = false
+        noteRevealed = false
         sound.playPaperSlide()
         progress.snapTo(0f)
         progress.animateTo(
@@ -818,52 +820,78 @@ private fun PaperfoldButterflySurprise(
                         interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                         indication = null
                     ) {
-                        PaperHaptics.paperLift(view, hapticsEnabled)
-                        sound.playPaperFold(volume = 0.42f)
-                        resting = false
-                        cycleSeed++
-                        scope.launch {
-                            progress.animateTo(2f, animationSpec = tween(720, easing = LinearOutSlowInEasing))
+                        if (!noteRevealed) {
+                            noteRevealed = true
+                            PaperHaptics.paperLift(view, hapticsEnabled)
+                            sound.playPaperFold(volume = 0.42f)
+                        } else {
+                            noteRevealed = false
+                            resting = false
+                            cycleSeed++
+                            scope.launch {
+                                progress.animateTo(2f, animationSpec = tween(720, easing = LinearOutSlowInEasing))
+                            }
                         }
                     },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                Canvas(Modifier.size(66.dp, 62.dp)) {
-                    val mid = Offset(size.width * 0.5f, size.height * 0.52f)
-                    val wingHeight = size.height * 0.40f
-                    val wingWidth = size.width * 0.43f
-                    val leftWing = Path().apply {
-                        moveTo(mid.x, mid.y)
-                        cubicTo(mid.x - wingWidth * 0.12f, mid.y - wingHeight * 1.10f, mid.x - wingWidth * 1.15f, mid.y - wingHeight * 1.05f, mid.x - wingWidth, mid.y - wingHeight * 0.10f)
-                        cubicTo(mid.x - wingWidth * 0.95f, mid.y + wingHeight * 0.48f, mid.x - wingWidth * 0.25f, mid.y + wingHeight * 0.60f, mid.x, mid.y)
-                        close()
+                if (noteRevealed) {
+                    Box(
+                        modifier = Modifier
+                            .size(190.dp, 112.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(colors.cardstockPrimary)
+                            .border(0.7.dp, colors.antiqueBrass.copy(alpha = 0.55f), RoundedCornerShape(3.dp))
+                            .paperFiberGrain(seed = 714)
+                            .padding(horizontal = 15.dp, vertical = 13.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text(
+                                "I love you",
+                                style = PaperStudio.typography.cardCover.copy(fontSize = 22.sp),
+                                color = colors.inkPrimary,
+                                maxLines = 1
+                            )
+                            Text(
+                                "— folded with care",
+                                style = PaperStudio.typography.bodyUi.copy(fontSize = 9.sp, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic),
+                                color = colors.inkSecondary
+                            )
+                        }
                     }
-                    val rightWing = Path().apply {
-                        moveTo(mid.x, mid.y)
-                        cubicTo(mid.x + wingWidth * 0.12f, mid.y - wingHeight * 1.10f, mid.x + wingWidth * 1.15f, mid.y - wingHeight * 1.05f, mid.x + wingWidth, mid.y - wingHeight * 0.10f)
-                        cubicTo(mid.x + wingWidth * 0.95f, mid.y + wingHeight * 0.48f, mid.x + wingWidth * 0.25f, mid.y + wingHeight * 0.60f, mid.x, mid.y)
-                        close()
+                } else {
+                    Canvas(Modifier.size(76.dp, 70.dp)) {
+                        val mid = Offset(size.width * 0.5f, size.height * 0.55f)
+                        val wingHeight = size.height * 0.40f
+                        val wingWidth = size.width * 0.43f
+                        val leftWing = Path().apply {
+                            moveTo(mid.x, mid.y)
+                            cubicTo(mid.x - wingWidth * 0.12f, mid.y - wingHeight * 1.10f, mid.x - wingWidth * 1.15f, mid.y - wingHeight * 1.05f, mid.x - wingWidth, mid.y - wingHeight * 0.10f)
+                            cubicTo(mid.x - wingWidth * 0.95f, mid.y + wingHeight * 0.48f, mid.x - wingWidth * 0.25f, mid.y + wingHeight * 0.60f, mid.x, mid.y)
+                            close()
+                        }
+                        val rightWing = Path().apply {
+                            moveTo(mid.x, mid.y)
+                            cubicTo(mid.x + wingWidth * 0.12f, mid.y - wingHeight * 1.10f, mid.x + wingWidth * 1.15f, mid.y - wingHeight * 1.05f, mid.x + wingWidth, mid.y - wingHeight * 0.10f)
+                            cubicTo(mid.x + wingWidth * 0.95f, mid.y + wingHeight * 0.48f, mid.x + wingWidth * 0.25f, mid.y + wingHeight * 0.60f, mid.x, mid.y)
+                            close()
+                        }
+                        drawContext.transform.scale(wingFlap, 1f, mid)
+                        drawPath(leftWing, Color(0xFFD7B9B0))
+                        drawPath(rightWing, Color(0xFFC7BBA0))
+                        drawPath(leftWing, colors.antiqueBrass.copy(alpha = 0.9f), style = Stroke(1.2.dp.toPx()))
+                        drawPath(rightWing, colors.antiqueBrass.copy(alpha = 0.9f), style = Stroke(1.2.dp.toPx()))
+                        drawContext.transform.scale(1f / wingFlap.coerceAtLeast(0.18f), 1f, mid)
+                        drawLine(colors.antiqueBrass.copy(alpha = 0.8f), mid, Offset(mid.x - wingWidth * 0.78f, mid.y - wingHeight * 0.52f), 0.8.dp.toPx())
+                        drawLine(colors.antiqueBrass.copy(alpha = 0.8f), mid, Offset(mid.x + wingWidth * 0.78f, mid.y - wingHeight * 0.52f), 0.8.dp.toPx())
+                        drawLine(colors.inkSecondary, Offset(mid.x, mid.y - 5.dp.toPx()), Offset(mid.x, mid.y + 12.dp.toPx()), 1.8.dp.toPx(), cap = StrokeCap.Round)
+                        drawCircle(colors.waxOxbloodRose, radius = 2.dp.toPx(), center = Offset(mid.x, mid.y - 6.dp.toPx()))
+                        drawLine(colors.inkMuted, Offset(mid.x, mid.y - 6.dp.toPx()), Offset(mid.x - 4.dp.toPx(), mid.y - 13.dp.toPx()), 1.dp.toPx())
+                        drawLine(colors.inkMuted, Offset(mid.x, mid.y - 6.dp.toPx()), Offset(mid.x + 4.dp.toPx(), mid.y - 13.dp.toPx()), 1.dp.toPx())
                     }
-                    drawContext.transform.scale(wingFlap, 1f, mid)
-                    drawPath(leftWing, Color(0xFFD7B9B0))
-                    drawPath(rightWing, Color(0xFFC7BBA0))
-                    drawPath(leftWing, colors.antiqueBrass.copy(alpha = 0.9f), style = Stroke(1.2.dp.toPx()))
-                    drawPath(rightWing, colors.antiqueBrass.copy(alpha = 0.9f), style = Stroke(1.2.dp.toPx()))
-                    drawContext.transform.scale(1f / wingFlap.coerceAtLeast(0.18f), 1f, mid)
-                    drawLine(colors.antiqueBrass.copy(alpha = 0.8f), mid, Offset(mid.x - wingWidth * 0.78f, mid.y - wingHeight * 0.52f), 0.8.dp.toPx())
-                    drawLine(colors.antiqueBrass.copy(alpha = 0.8f), mid, Offset(mid.x + wingWidth * 0.78f, mid.y - wingHeight * 0.52f), 0.8.dp.toPx())
-                    drawLine(colors.inkSecondary, Offset(mid.x, mid.y - 5.dp.toPx()), Offset(mid.x, mid.y + 12.dp.toPx()), 1.8.dp.toPx(), cap = StrokeCap.Round)
-                    drawCircle(colors.waxOxbloodRose, radius = 2.dp.toPx(), center = Offset(mid.x, mid.y - 6.dp.toPx()))
-                    drawLine(colors.inkMuted, Offset(mid.x, mid.y - 6.dp.toPx()), Offset(mid.x - 4.dp.toPx(), mid.y - 13.dp.toPx()), 1.dp.toPx())
-                    drawLine(colors.inkMuted, Offset(mid.x, mid.y - 6.dp.toPx()), Offset(mid.x + 4.dp.toPx(), mid.y - 13.dp.toPx()), 1.dp.toPx())
                 }
-                Text(
-                    "I love you",
-                    style = PaperStudio.typography.cardCover.copy(fontSize = 13.sp),
-                    color = colors.inkPrimary,
-                    maxLines = 1
-                )
             }
         }
     }
