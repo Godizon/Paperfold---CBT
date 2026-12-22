@@ -98,6 +98,7 @@ import com.example.ui.craft.WashiTapeStrip
 import com.example.ui.craft.paperElevationShadow
 import com.example.ui.craft.paperFiberGrain
 import com.example.ui.motion.LocalReducedMotion
+import com.example.ui.motion.DoubleSidedFoldBox
 import com.example.ui.motion.PaperHaptics
 import com.example.ui.theme.PaperStudio
 import kotlin.math.PI
@@ -341,6 +342,12 @@ fun CycleAlmanacContent(
                 )
             }
         }
+
+        // Three hinged cardstock leaves unfold into a small botanical pop-up spread.
+        AlmanacPopUpSpread(
+            reducedMotion = reducedMotion,
+            modifier = Modifier.fillMaxWidth()
+        )
 
         // Brass & Watercolor Season Wheel
         CycleSeasonWheel(
@@ -1069,6 +1076,211 @@ private fun PerforatedDateStampTile(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun AlmanacPopUpSpread(
+    reducedMotion: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val colors = PaperStudio.colors
+    val typo = PaperStudio.typography
+    var hasOpened by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { hasOpened = true }
+
+    val leftAngle by animateFloatAsState(
+        targetValue = if (hasOpened || reducedMotion) -8f else -82f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 155f),
+        label = "almanac_left_leaf_open"
+    )
+    val rightAngle by animateFloatAsState(
+        targetValue = if (hasOpened || reducedMotion) 8f else 82f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 155f),
+        label = "almanac_right_leaf_open"
+    )
+    val centreAngle by animateFloatAsState(
+        targetValue = if (hasOpened || reducedMotion) 0f else 76f,
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = 135f),
+        label = "almanac_centre_pop_up"
+    )
+
+    Box(
+        modifier = modifier
+            .height(116.dp)
+            .testTag("almanac_popup_spread"),
+        contentAlignment = Alignment.BottomCenter
+    ) {
+        // Folded concertina base and the three visible hinge seams.
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth(0.96f)
+                .height(13.dp)
+                .align(Alignment.BottomCenter),
+            shape = RoundedCornerShape(bottomStart = 5.dp, bottomEnd = 5.dp),
+            color = if (colors.isDark) Color(0xFF3A302A) else Color(0xFFD8C7AA),
+            border = BorderStroke(0.8.dp, colors.antiqueBrass.copy(alpha = 0.55f)),
+            shadowElevation = 3.dp
+        ) {}
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 7.dp)
+                .height(100.dp),
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            DoubleSidedFoldBox(
+                rotationY = leftAngle,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(78.dp)
+                    .align(Alignment.Bottom),
+                front = {
+                    AlmanacPopUpLeaf(
+                        eyebrow = "NOTICE",
+                        title = "Small signals",
+                        detail = "Rest, energy, comfort",
+                        colors = colors,
+                        typo = typo,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                },
+                back = {
+                    AlmanacPopUpLeaf(
+                        eyebrow = "OBSERVE",
+                        title = "Your notes",
+                        detail = "A day at a time",
+                        colors = colors,
+                        typo = typo,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            )
+            DoubleSidedFoldBox(
+                rotationX = centreAngle,
+                modifier = Modifier
+                    .weight(1.12f)
+                    .height(100.dp)
+                    .align(Alignment.Bottom),
+                front = {
+                    AlmanacPopUpLeaf(
+                        eyebrow = "BOTANICAL ALMANAC",
+                        title = "Your quiet rhythm",
+                        detail = "A gentle guide, never a rule",
+                        colors = colors,
+                        typo = typo,
+                        centre = true,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                },
+                back = {
+                    AlmanacPopUpLeaf(
+                        eyebrow = "GENTLE PATTERNS",
+                        title = "Notice, don't predict",
+                        detail = "Your experience is individual",
+                        colors = colors,
+                        typo = typo,
+                        centre = true,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            )
+            DoubleSidedFoldBox(
+                rotationY = rightAngle,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(78.dp)
+                    .align(Alignment.Bottom),
+                front = {
+                    AlmanacPopUpLeaf(
+                        eyebrow = "REMEMBER",
+                        title = "Patterns, not rules",
+                        detail = "Only what you log",
+                        colors = colors,
+                        typo = typo,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                },
+                back = {
+                    AlmanacPopUpLeaf(
+                        eyebrow = "KEEP",
+                        title = "Your own pace",
+                        detail = "Private on this phone",
+                        colors = colors,
+                        typo = typo,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            )
+        }
+        // Brass brads make the hinges legible as physical joints, not floating cards.
+        BrassBrad(
+            size = 8.dp,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .offset(x = (-2).dp, y = 4.dp)
+        )
+    }
+}
+
+@Composable
+private fun AlmanacPopUpLeaf(
+    eyebrow: String,
+    title: String,
+    detail: String,
+    colors: com.example.ui.theme.PaperfoldColors,
+    typo: com.example.ui.theme.PaperfoldTypography,
+    centre: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(
+            topStart = if (centre) 12.dp else 8.dp,
+            topEnd = if (centre) 12.dp else 8.dp,
+            bottomStart = 3.dp,
+            bottomEnd = 3.dp
+        ),
+        color = if (centre) colors.cardstockPrimary else colors.cardstockSecondary,
+        border = BorderStroke(
+            if (centre) 1.dp else 0.75.dp,
+            colors.antiqueBrass.copy(alpha = if (centre) 0.62f else 0.42f)
+        ),
+        shadowElevation = if (centre) 5.dp else 2.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .paperFiberGrain(seed = eyebrow.hashCode())
+                .padding(horizontal = if (centre) 7.dp else 5.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = eyebrow,
+                style = typo.stampMono.copy(fontSize = if (centre) 7.sp else 6.sp, letterSpacing = 0.6.sp),
+                color = colors.antiqueBrass,
+                textAlign = TextAlign.Center,
+                maxLines = 1
+            )
+            Spacer(Modifier.height(5.dp))
+            Text(
+                text = title,
+                style = typo.cardCover.copy(fontSize = if (centre) 12.sp else 10.sp),
+                color = colors.inkPrimary,
+                textAlign = TextAlign.Center,
+                maxLines = 2
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = detail,
+                style = typo.bodyUi.copy(fontSize = if (centre) 8.sp else 7.sp),
+                color = colors.inkSecondary,
+                textAlign = TextAlign.Center,
+                maxLines = 2
+            )
         }
     }
 }
