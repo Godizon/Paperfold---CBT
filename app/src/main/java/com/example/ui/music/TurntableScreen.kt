@@ -1675,6 +1675,15 @@ private fun PressedFlowerSprig(modifier: Modifier = Modifier) {
                 cornerRadius = CornerRadius(2.dp.toPx())
             )
         }
+        // Tiny diagonal blush tape secures the lower stem to the plinth.
+        rotate(-28f, Offset(size.width * 0.49f, size.height * 0.83f)) {
+            drawRoundRect(
+                color = Color(0xFFE5CFC9).copy(alpha = 0.65f),
+                topLeft = Offset(size.width * 0.25f, size.height * 0.79f),
+                size = Size(size.width * 0.50f, size.height * 0.075f),
+                cornerRadius = CornerRadius(1.5.dp.toPx())
+            )
+        }
         for (i in 0 until 8) {
             rotate(i * 45f, center) {
                 drawOval(
