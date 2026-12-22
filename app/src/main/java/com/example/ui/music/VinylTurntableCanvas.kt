@@ -353,24 +353,27 @@ fun VintageVinylTurntable(
                     .align(Alignment.TopEnd)
                     .padding(top = 12.dp, end = 12.dp)
                     .size(width = 104.dp, height = discSize * 0.82f)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClickLabel = if (isPlaying) "Lift tonearm and pause" else "Drop tonearm and play"
-                    ) {
-                        PaperHaptics.claspClick(view, hapticsEnabled)
-                        onTogglePlay()
-                    }
-                    .semantics { contentDescription = "Turntable tonearm" }
-                    .testTag("vinyl_tonearm")
             ) {
                 Canvas(
                     modifier = Modifier
                         .fillMaxSize()
+                        // Keep the hit target on the same transformed plane as the visible
+                        // arm. A parent-sized click target stays behind when the arm swings
+                        // outward in its lifted/paused position.
                         .graphicsLayer {
                             transformOrigin = TransformOrigin(pivotFractionX = 0.78f, pivotFractionY = 0.14f)
                             rotationZ = tonearmRotation
                         }
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClickLabel = if (isPlaying) "Lift tonearm and pause" else "Drop tonearm and play"
+                        ) {
+                            PaperHaptics.claspClick(view, hapticsEnabled)
+                            onTogglePlay()
+                        }
+                        .semantics { contentDescription = "Turntable tonearm" }
+                        .testTag("vinyl_tonearm")
                 ) {
                     val pivot = Offset(size.width * 0.78f, size.height * 0.14f)
                     val elbow = Offset(size.width * 0.50f, size.height * 0.72f)
