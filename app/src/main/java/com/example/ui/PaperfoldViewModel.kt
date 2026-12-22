@@ -93,7 +93,6 @@ class PaperfoldViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun openGentleRestTicketFromAlmanac() {
-        _showAlmanacSheet.value = false
         _selectedTab.value = DeskTab.DESK
         _pendingRestTicket.value = true
         _destination.value = AppDestination.Exercise3PocketDeck
