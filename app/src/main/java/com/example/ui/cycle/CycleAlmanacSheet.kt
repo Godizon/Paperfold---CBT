@@ -98,6 +98,7 @@ import com.example.ui.craft.WashiTapeStrip
 import com.example.ui.craft.paperElevationShadow
 import com.example.ui.craft.paperFiberGrain
 import com.example.ui.motion.LocalReducedMotion
+import com.example.ui.motion.LocalPaperSoundPlayer
 import com.example.ui.motion.DoubleSidedFoldBox
 import com.example.ui.motion.PaperHaptics
 import com.example.ui.theme.PaperStudio
@@ -128,6 +129,7 @@ fun CycleAlmanacSheet(
     regulationSessions: List<RegulationSessionEntity> = emptyList()
 ) {
     val colors = PaperStudio.colors
+    val sound = LocalPaperSoundPlayer.current
     val reducedMotion = LocalReducedMotion.current
     val foldProgress = remember { Animatable(if (reducedMotion) 1f else 0.04f) }
 
@@ -136,6 +138,7 @@ fun CycleAlmanacSheet(
             foldProgress.snapTo(1f)
         } else {
             foldProgress.snapTo(0.04f)
+            sound.playPaperFold(volume = 0.36f)
             foldProgress.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(durationMillis = 620, easing = androidx.compose.animation.core.CubicBezierEasing(0.18f, 0.78f, 0.22f, 1f))
@@ -330,7 +333,8 @@ fun CycleAlmanacContent(
             }
             IconButton(
                 onClick = {
-                    PaperHaptics.softTick(view, settings.hapticsEnabled)
+                    PaperHaptics.paperSelect(view, settings.hapticsEnabled)
+                    sound.playPageTurn()
                     onDismiss()
                 },
                 modifier = Modifier.testTag("almanac_close_button")
@@ -365,6 +369,7 @@ fun CycleAlmanacContent(
             Surface(
                 onClick = {
                     PaperHaptics.waxCrack(view, settings.hapticsEnabled)
+                    sound.playWaxCrack(volume = 0.38f)
                     onPeriodStartedToday()
                 },
                 shape = RoundedCornerShape(12.dp),
@@ -408,7 +413,8 @@ fun CycleAlmanacContent(
 
             Surface(
                 onClick = {
-                    PaperHaptics.softTick(view, settings.hapticsEnabled)
+                    PaperHaptics.paperSettle(view, settings.hapticsEnabled)
+                    sound.playSoftTick(volume = 0.22f)
                     onPeriodEndedToday()
                 },
                 shape = RoundedCornerShape(12.dp),
@@ -487,9 +493,11 @@ fun CycleAlmanacContent(
                         reducedMotion = reducedMotion,
                         onClick = {
                             if (isPeriod) {
-                                PaperHaptics.softTick(view, settings.hapticsEnabled)
+                                PaperHaptics.paperSelect(view, settings.hapticsEnabled)
+                                sound.playSoftTick(volume = 0.20f)
                             } else {
                                 PaperHaptics.waxCrack(view, settings.hapticsEnabled)
+                                sound.playWaxCrack(volume = 0.28f)
                             }
                             onTogglePeriodDay(day)
                         },
