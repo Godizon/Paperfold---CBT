@@ -71,6 +71,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -81,6 +84,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -121,6 +125,7 @@ import com.example.ui.theme.PaperStudioTheme
 import com.example.ui.theme.PaperfoldTheme
 import com.example.ui.theme.paperDeskBackdrop
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private var appViewModel: PaperfoldViewModel? = null
@@ -698,6 +703,7 @@ private fun PaperfoldButterflySurprise(
     var restY by androidx.compose.runtime.remember { mutableStateOf(0f) }
     var flightDirection by androidx.compose.runtime.remember { mutableIntStateOf(1) }
     val density = androidx.compose.ui.platform.LocalDensity.current
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(enabled, cycleSeed) {
         if (!enabled) return@LaunchedEffect
@@ -765,9 +771,14 @@ private fun PaperfoldButterflySurprise(
                         interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                         indication = null
                     ) {
-                        if (resting) {
-                            resting = false
-                            cycleSeed++
+                        // Cancel the scheduled linger cycle and let the note take off now.
+                        resting = false
+                        cycleSeed++
+                        scope.launch {
+                            progress.animateTo(
+                                2f,
+                                animationSpec = tween(720, easing = LinearOutSlowInEasing)
+                            )
                         }
                     }
                     .padding(horizontal = 9.dp, vertical = 8.dp),
