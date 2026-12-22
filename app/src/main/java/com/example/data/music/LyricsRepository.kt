@@ -63,7 +63,7 @@ class LyricsRepository(
         }
 
         val durationSeconds = (durationMs / 1000L).takeIf { it > 0L }
-        val exact = runCatching {
+        val getAttempt = runCatching {
             val url = "https://lrclib.net/api/get".toHttpUrl().newBuilder()
                 .addQueryParameter("artist_name", artist)
                 .addQueryParameter("track_name", title)
@@ -71,10 +71,12 @@ class LyricsRepository(
                 .apply { if (durationSeconds != null) addQueryParameter("duration", durationSeconds.toString()) }
                 .build()
             requestJson(url.toString())
-        }.getOrNull()
-
-        val chosen = exact ?: run {
-            // Exactly one graceful search fallback after /get misses or errors.
+        }
+        val exact = getAttempt.getOrNull()
+        val chosen = if (exact != null) {
+            runCatching { JsonParser.parseString(exact).asJsonObject }.getOrNull()
+        } else if ((getAttempt.exceptionOrNull() as? LrclibHttpException)?.statusCode == 404) {
+            // Exactly one search fallback, and only when the exact endpoint returns 404.
             val search = runCatching {
                 val url = "https://lrclib.net/api/search".toHttpUrl().newBuilder()
                     .addQueryParameter("q", "$title $artist")
@@ -92,7 +94,7 @@ class LyricsRepository(
                     }
             }.getOrNull()
             search
-        }
+        } else null
 
         if (chosen == null) return@withContext LyricsResult(LyricsStatus.NOT_FOUND)
 
@@ -121,7 +123,7 @@ class LyricsRepository(
             .get()
             .build()
         httpClient.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw java.io.IOException("LRCLIB HTTP ${response.code}")
+            if (!response.isSuccessful) throw LrclibHttpException(response.code)
             return response.body?.string().orEmpty()
         }
     }
@@ -163,6 +165,8 @@ class LyricsRepository(
         resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
             if (it.moveToFirst()) it.getString(0) else null
         }
+
+    private class LrclibHttpException(val statusCode: Int) : java.io.IOException("LRCLIB HTTP $statusCode")
 
     companion object {
         const val USER_AGENT = "Paperfold/1.0 (personal-android-app)"
