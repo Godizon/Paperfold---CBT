@@ -82,6 +82,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -93,6 +96,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -197,6 +202,7 @@ fun TurntableScreen(
     var showSleepSlip by remember { mutableStateOf(false) }
     var activeSleepPresetMinutes by remember { mutableStateOf<Int?>(null) }
     var lyricsExpanded by rememberSaveable { mutableStateOf(false) }
+    var savedLyric by rememberSaveable { mutableStateOf("") }
 
     // Inline Record Sleeve Tracklist Sheet state
     var inspectedSleeve by remember { mutableStateOf<RecordSleeveTarget?>(null) }
@@ -867,7 +873,7 @@ fun TurntableScreen(
                                 .padding(start = 3.dp, end = 7.dp, top = 4.dp, bottom = 8.dp)
                                 .height(if (lyricsExpanded) 260.dp else 188.dp)
                                 .graphicsLayer { rotationZ = -0.7f }
-                                .clip(RoundedCornerShape(7.dp))
+                                .clip(TornPaperShape(roughness = 5.5f))
                                 .background(colors.cardstockSecondary)
                                 .border(1.dp, colors.hairline, RoundedCornerShape(7.dp))
                         )
@@ -876,7 +882,7 @@ fun TurntableScreen(
                                 .fillMaxWidth()
                                 .padding(horizontal = 10.dp, vertical = 2.dp)
                                 .height(if (lyricsExpanded) 260.dp else 188.dp)
-                                .clip(RoundedCornerShape(7.dp))
+                                .clip(TornPaperShape(roughness = 6.5f))
                                 .background(colors.cardstockPrimary)
                                 .paperFiberGrain(seed = 241)
                                 .border(1.dp, colors.hairline, RoundedCornerShape(7.dp))
@@ -961,6 +967,18 @@ fun TurntableScreen(
                                 )
                                 Text("♧", style = typo.cardCover.copy(fontSize = 23.sp), color = colors.antiqueBrass)
                             }
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(top = 1.dp, bottom = 1.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(playerState.title.ifBlank { "A quiet record" }, style = typo.displayTitle.copy(fontSize = 24.sp), color = colors.inkPrimary, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(playerState.artist.ifBlank { "Paperfold listening room" }, style = typo.bodyWarm.copy(fontSize = 16.sp, fontStyle = FontStyle.Italic), color = colors.inkSecondary, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Box(modifier = Modifier.padding(top = 3.dp).clip(RoundedCornerShape(8.dp)).border(0.8.dp, colors.antiqueBrass.copy(alpha = 0.7f), RoundedCornerShape(8.dp)).background(colors.cardstockPrimary).padding(horizontal = 9.dp, vertical = 3.dp)) {
+                            Text(if (playerState.source == MusicSource.SPOTIFY) "SPOTIFY" else "LOCAL", style = typo.stampMono.copy(fontSize = 8.sp, letterSpacing = 1.sp), color = colors.inkSecondary)
                         }
                     }
 
@@ -1477,4 +1495,34 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null
+}
+
+
+private data class TornPaperShape(val roughness: Float = 5f) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: androidx.compose.ui.unit.Density): Outline {
+        val path = Path()
+        val step = (size.width / 34f).coerceAtLeast(5f)
+        path.moveTo(0f, roughness)
+        var x = 0f
+        var y = 0f
+        var n = 0
+        while (x < size.width) {
+            x = (x + step).coerceAtMost(size.width)
+            path.lineTo(x, if (n++ % 2 == 0) 0f else roughness * 0.42f)
+        }
+        while (y < size.height) {
+            y = (y + step).coerceAtMost(size.height)
+            path.lineTo(if (n++ % 2 == 0) size.width else size.width - roughness * 0.42f, y)
+        }
+        while (x > 0f) {
+            x = (x - step).coerceAtLeast(0f)
+            path.lineTo(x, if (n++ % 2 == 0) size.height else size.height - roughness * 0.42f)
+        }
+        while (y > 0f) {
+            y = (y - step).coerceAtLeast(0f)
+            path.lineTo(if (n++ % 2 == 0) 0f else roughness * 0.42f, y)
+        }
+        path.close()
+        return Outline.Generic(path)
+    }
 }
