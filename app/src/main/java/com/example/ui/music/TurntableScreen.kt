@@ -190,6 +190,7 @@ fun TurntableScreen(
     var showAmbienceSheet by remember { mutableStateOf(false) }
     var showSleepSlip by remember { mutableStateOf(false) }
     var activeSleepPresetMinutes by remember { mutableStateOf<Int?>(null) }
+    var lyricsExpanded by rememberSaveable { mutableStateOf(false) }
 
     // Inline Record Sleeve Tracklist Sheet state
     var inspectedSleeve by remember { mutableStateOf<RecordSleeveTarget?>(null) }
@@ -786,6 +787,75 @@ fun TurntableScreen(
                                 text = if (playerState.source == MusicSource.SPOTIFY) "SPOTIFY" else "LOCAL",
                                 style = typo.stampMono.copy(fontSize = 8.5.sp, letterSpacing = 1.2.sp),
                                 color = colors.inkSecondary
+                            )
+                        }
+                    }
+
+                    // Layered lyric sheet: a tactile paper surface between the record and transport.
+                    Surface(
+                        onClick = {
+                            PaperHaptics.paperSelect(view, settings.hapticsEnabled)
+                            lyricsExpanded = !lyricsExpanded
+                        },
+                        shape = RoundedCornerShape(topStart = 7.dp, topEnd = 7.dp, bottomStart = 3.dp, bottomEnd = 3.dp),
+                        color = colors.cardstockPrimary.copy(alpha = 0.96f),
+                        border = BorderStroke(1.dp, colors.hairline),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 520.dp)
+                            .testTag("turntable_lyric_sheet")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(9.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    "Lyrics",
+                                    style = typo.cardCover.copy(fontSize = 21.sp, fontStyle = FontStyle.Italic),
+                                    color = colors.inkPrimary
+                                )
+                                Text(
+                                    "LYRIC SHEET",
+                                    style = typo.stampMono.copy(fontSize = 8.sp, letterSpacing = 1.sp),
+                                    color = colors.antiqueBrass
+                                )
+                            }
+                            Text(
+                                if (lyricsExpanded) "Your song, written on paper." else "A little paper for the words.",
+                                style = typo.bodyWarm.copy(fontSize = 13.sp, fontStyle = FontStyle.Italic),
+                                color = colors.inkSecondary,
+                                textAlign = TextAlign.Center
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(1.dp)
+                                    .background(colors.antiqueBrass.copy(alpha = 0.28f))
+                            )
+                            Text(
+                                "Synced lyrics will appear here when available.",
+                                style = typo.cardCover.copy(fontSize = if (lyricsExpanded) 18.sp else 15.sp),
+                                color = colors.inkMuted,
+                                textAlign = TextAlign.Center
+                            )
+                            if (lyricsExpanded) {
+                                Text(
+                                    "Paperfold needs a licensed lyrics source to display and synchronise song lyrics. Spotify playback and controls continue as usual.",
+                                    style = typo.bodyWarm.copy(fontSize = 12.sp),
+                                    color = colors.inkSecondary,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                            Text(
+                                if (lyricsExpanded) "FOLD AWAY  ⌃" else "TAP TO UNFOLD  ⌄",
+                                style = typo.stampMono.copy(fontSize = 8.sp, letterSpacing = 1.sp),
+                                color = colors.antiqueBrass
                             )
                         }
                     }
