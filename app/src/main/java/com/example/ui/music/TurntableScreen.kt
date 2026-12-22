@@ -755,95 +755,113 @@ fun TurntableScreen(
 
                     // Wide vintage console: spinning record at left, taped sleeve and metadata at right.
                     Surface(
-                        shape = RoundedCornerShape(25.dp),
+                        shape = RoundedCornerShape(36.dp),
                         color = colors.cardstockPrimary,
                         border = BorderStroke(1.2.dp, colors.hairline),
                         modifier = Modifier
                             .fillMaxWidth()
                             .widthIn(max = 560.dp)
-                            .paperElevationShadow(7.dp, shape = RoundedCornerShape(25.dp))
+                            .aspectRatio(1.56f)
+                            .paperElevationShadow(7.dp, shape = RoundedCornerShape(36.dp))
                             .paperFiberGrain()
-                            .stitchedBorder(insetDp = 8.dp, cornerRadiusDp = 18.dp)
+                            .stitchedBorder(insetDp = 10.dp, cornerRadiusDp = 27.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            VintageVinylTurntable(
-                                isPlaying = playerState.isPlaying,
-                                albumArtBitmap = playerState.albumArtBitmap,
-                                hapticsEnabled = settings.hapticsEnabled,
-                                onTogglePlay = { musicEngine.togglePlayPause() },
-                                modifier = Modifier.width(215.dp)
-                            )
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(5.dp))
-                                    .background(colors.cardstockSecondary)
-                                    .border(1.dp, colors.hairline, RoundedCornerShape(5.dp))
-                                    .padding(horizontal = 7.dp, vertical = 9.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                        Box(Modifier.fillMaxSize().padding(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .width(48.dp)
-                                        .height(13.dp)
-                                        .graphicsLayer { rotationZ = -3f }
-                                        .background(colors.dustyRose.copy(alpha = 0.48f))
+                                VintageVinylTurntable(
+                                    isPlaying = playerState.isPlaying,
+                                    albumArtBitmap = playerState.albumArtBitmap,
+                                    hapticsEnabled = settings.hapticsEnabled,
+                                    onTogglePlay = { musicEngine.togglePlayPause() },
+                                    modifier = Modifier.width(215.dp),
+                                    frameless = true
                                 )
-                                Box(
+                                Column(
                                     modifier = Modifier
-                                        .fillMaxWidth()
-                                        .aspectRatio(0.92f)
-                                        .clip(RoundedCornerShape(2.dp))
-                                        .background(colors.cardstockPrimary)
-                                        .border(1.dp, colors.hairline)
+                                        .weight(1f)
+                                        .fillMaxSize()
+                                        .padding(top = 35.dp, bottom = 22.dp)
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(colors.cardstockSecondary)
+                                        .border(1.dp, colors.hairline, RoundedCornerShape(6.dp))
+                                        .padding(horizontal = 7.dp, vertical = 8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
-                                    playerState.albumArtBitmap?.let { bitmap ->
-                                        Image(
-                                            bitmap = bitmap.asImageBitmap(),
-                                            contentDescription = "Album artwork",
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier.fillMaxSize()
+                                    Box(
+                                        modifier = Modifier
+                                            .width(48.dp)
+                                            .height(13.dp)
+                                            .graphicsLayer { rotationZ = -3f }
+                                            .background(colors.dustyRose.copy(alpha = 0.48f))
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(2.dp))
+                                            .background(colors.cardstockPrimary)
+                                            .border(1.dp, colors.hairline)
+                                    ) {
+                                        playerState.albumArtBitmap?.let { bitmap ->
+                                            Image(
+                                                bitmap = bitmap.asImageBitmap(),
+                                                contentDescription = "Album artwork",
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                        } ?: Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                            Text("♫", style = typo.displayTitle.copy(fontSize = 34.sp), color = colors.antiqueBrass)
+                                        }
+                                    }
+                                    Text(
+                                        playerState.title.ifBlank { "A quiet record" },
+                                        style = typo.cardCover.copy(fontSize = 17.sp),
+                                        color = colors.inkPrimary,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        playerState.artist.ifBlank { "Paperfold listening room" },
+                                        style = typo.bodyWarm.copy(fontSize = 12.sp, fontStyle = FontStyle.Italic),
+                                        color = colors.inkSecondary,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .border(0.8.dp, colors.antiqueBrass.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
+                                            .background(colors.cardstockPrimary)
+                                            .padding(horizontal = 7.dp, vertical = 3.dp)
+                                    ) {
+                                        Text(
+                                            if (playerState.source == MusicSource.SPOTIFY) "● SPOTIFY" else "● LOCAL",
+                                            style = typo.stampMono.copy(fontSize = 7.5.sp, letterSpacing = 0.7.sp),
+                                            color = colors.inkSecondary,
+                                            maxLines = 1
                                         )
-                                    } ?: Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                        Text("♫", style = typo.displayTitle.copy(fontSize = 34.sp), color = colors.antiqueBrass)
                                     }
                                 }
-                                Text(
-                                    playerState.title.ifBlank { "A quiet record" },
-                                    style = typo.cardCover.copy(fontSize = 17.sp),
-                                    color = colors.inkPrimary,
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    playerState.artist.ifBlank { "Paperfold listening room" },
-                                    style = typo.bodyWarm.copy(fontSize = 12.sp, fontStyle = FontStyle.Italic),
-                                    color = colors.inkSecondary,
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .border(0.8.dp, colors.antiqueBrass.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
-                                        .background(colors.cardstockPrimary)
-                                        .padding(horizontal = 7.dp, vertical = 3.dp)
-                                ) {
-                                    Text(
-                                        if (playerState.source == MusicSource.SPOTIFY) "● SPOTIFY" else "● LOCAL",
-                                        style = typo.stampMono.copy(fontSize = 7.5.sp, letterSpacing = 0.7.sp),
-                                        color = colors.inkSecondary,
-                                        maxLines = 1
-                                    )
-                                }
                             }
+                            listOf(
+                                Alignment.TopStart, Alignment.TopEnd,
+                                Alignment.BottomStart, Alignment.BottomEnd
+                            ).forEach { corner ->
+                                BrassBrad(size = 9.dp, modifier = Modifier.align(corner).padding(5.dp))
+                            }
+                            PressedFlowerSprig(
+                                modifier = Modifier
+                                    .align(Alignment.BottomStart)
+                                    .padding(start = 8.dp, bottom = 8.dp)
+                                    .size(width = 48.dp, height = 92.dp)
+                            )
                         }
                     }
 
