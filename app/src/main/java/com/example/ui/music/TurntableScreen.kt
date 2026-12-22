@@ -24,6 +24,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -86,6 +87,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -116,8 +118,6 @@ import com.example.data.music.PlaylistItemsResult
 import com.example.data.music.RecordSleeveTarget
 import com.example.data.music.RepeatMode
 import com.example.data.music.SpotifySearchResults
-import com.example.ui.craft.BotanicalKind
-import com.example.ui.craft.PressedBotanical
 import com.example.ui.craft.RubberInkStamp
 import com.example.ui.craft.paperElevationShadow
 import com.example.ui.craft.paperFiberGrain
@@ -759,8 +759,8 @@ fun TurntableScreen(
                     // Wide vintage console: spinning record at left, taped sleeve and metadata at right.
                     Surface(
                         shape = RoundedCornerShape(36.dp),
-                        color = colors.cardstockPrimary,
-                        border = BorderStroke(1.2.dp, colors.hairline),
+                        color = if (colors.isDark) colors.cardstockPrimary else Color(0xFFF0E7D8),
+                        border = BorderStroke(1.2.dp, if (colors.isDark) colors.hairline else Color(0xFFC9BBA5)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .widthIn(max = 560.dp)
@@ -1586,82 +1586,23 @@ private data class TornPaperShape(val roughness: Float = 7f) : Shape {
 
 @Composable
 private fun PressedFlowerSprig(modifier: Modifier = Modifier) {
-    Box(modifier, contentAlignment = Alignment.Center) {
-        PressedBotanical(
-            kind = BotanicalKind.Chamomile,
-            size = 82.dp,
-            tint = Color(0xFF9A855B)
-        )
-    }
+    val flower = remember { TurntableArtwork.pressedFlower.asImageBitmap() }
+    Image(
+        bitmap = flower,
+        contentDescription = "Pressed cream wildflower",
+        contentScale = ContentScale.Fit,
+        modifier = modifier
+    )
 }
 
 
 @Composable
 private fun SleeveLandscape(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        drawRect(
-            brush = Brush.verticalGradient(
-                0f to Color(0xFF8D7077),
-                0.48f to Color(0xFFB58B8B),
-                1f to Color(0xFFD9B1A0)
-            )
-        )
-        // Soft dusk glow and a small crescent moon.
-        drawCircle(
-            color = Color(0xFFF2DCC0).copy(alpha = 0.9f),
-            radius = size.minDimension * 0.027f,
-            center = Offset(size.width * 0.58f, size.height * 0.25f)
-        )
-        drawCircle(
-            color = Color(0xFF9B7A80),
-            radius = size.minDimension * 0.026f,
-            center = Offset(size.width * 0.595f, size.height * 0.235f)
-        )
-        val branch = Color(0xFF34282B)
-        val base = size.height * 1.03f
-        val tree = Path().apply {
-            moveTo(size.width * 0.12f, base)
-            cubicTo(size.width * 0.22f, size.height * 0.70f, size.width * 0.40f, size.height * 0.45f, size.width * 0.54f, size.height * 0.22f)
-            moveTo(size.width * 0.38f, size.height * 0.63f)
-            cubicTo(size.width * 0.52f, size.height * 0.55f, size.width * 0.73f, size.height * 0.43f, size.width * 1.04f, size.height * 0.31f)
-            moveTo(size.width * 0.52f, size.height * 0.43f)
-            cubicTo(size.width * 0.47f, size.height * 0.31f, size.width * 0.44f, size.height * 0.22f, size.width * 0.40f, size.height * 0.10f)
-            moveTo(size.width * 0.70f, size.height * 0.47f)
-            cubicTo(size.width * 0.77f, size.height * 0.35f, size.width * 0.86f, size.height * 0.23f, size.width * 0.91f, size.height * 0.10f)
-        }
-        drawPath(tree, branch, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.35.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
-        val twigs = listOf(
-            Triple(0.30f,0.53f,0.19f), Triple(0.35f,0.47f,0.43f),
-            Triple(0.47f,0.51f,0.59f), Triple(0.57f,0.45f,0.72f),
-            Triple(0.66f,0.46f,0.89f), Triple(0.78f,0.39f,0.98f),
-            Triple(0.43f,0.32f,0.28f), Triple(0.47f,0.25f,0.34f),
-            Triple(0.80f,0.30f,0.75f), Triple(0.88f,0.22f,0.96f)
-        )
-        twigs.forEachIndexed { index, twig ->
-            val sx = size.width * twig.first
-            val sy = size.height * twig.second
-            val ex = size.width * twig.third
-            val ey = size.height * (twig.second - (0.08f + (index % 3) * 0.025f))
-            drawLine(branch, Offset(sx, sy), Offset(ex, ey), 0.85.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
-            // Tiny natural seed heads, varied in size and spacing rather than a dotted grid.
-            repeat(3 + index % 3) { leaf ->
-                val f = (leaf + 1f) / (4f + index % 3)
-                val px = sx + (ex - sx) * f
-                val py = sy + (ey - sy) * f
-                drawOval(
-                    color = branch.copy(alpha = 0.82f),
-                    topLeft = Offset(px - 1.1.dp.toPx(), py - (1.8f + leaf % 2) * 0.6f.dp.toPx()),
-                    size = androidx.compose.ui.geometry.Size(2.2.dp.toPx(), 3.4.dp.toPx())
-                )
-            }
-        }
-        drawRect(
-            brush = Brush.verticalGradient(
-                0f to Color.Transparent,
-                0.65f to Color.Transparent,
-                1f to Color(0xFF4B3438).copy(alpha = 0.20f)
-            )
-        )
-    }
+    val postcard = remember { TurntableArtwork.duskPostcard.asImageBitmap() }
+    Image(
+        bitmap = postcard,
+        contentDescription = "Moonlit wildflowers on a dusky evening",
+        contentScale = ContentScale.Crop,
+        modifier = modifier
+    )
 }
-
