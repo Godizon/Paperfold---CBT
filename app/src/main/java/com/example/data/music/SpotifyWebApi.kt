@@ -508,7 +508,8 @@ object SpotifyApiParser {
             durationMs = optLong("duration_ms", 0L),
             isPlayable = true,
             artistName = primaryArtist,
-            albumId = albumObj?.optString("id")
+            albumId = albumObj?.optString("id"),
+            albumName = albumObj?.optString("name").orEmpty()
         )
     }
 
@@ -529,7 +530,8 @@ object SpotifyApiParser {
             artworkUrl = optArray("images")?.firstImageUrl(),
             isPlayable = true,
             artistName = artistNames.firstOrNull().orEmpty(),
-            albumId = id
+            albumId = id,
+            albumName = name
         )
     }
 
