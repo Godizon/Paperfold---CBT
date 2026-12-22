@@ -218,7 +218,7 @@ fun CycleAlmanacSheet(
                         thoughtRecords = thoughtRecords,
                         activityCompletions = activityCompletions,
                         regulationSessions = regulationSessions,
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize().padding(top = 15.dp)
                     )
                 }
             }
