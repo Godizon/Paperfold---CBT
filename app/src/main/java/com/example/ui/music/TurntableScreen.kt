@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -74,6 +75,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -127,6 +129,7 @@ import com.example.ui.motion.PaperHaptics
 import com.example.ui.motion.PaperMotionSpecs
 import com.example.ui.theme.PaperStudio
 import com.example.ui.theme.paperDeskBackdrop
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 enum class MusicRoomMode {
@@ -205,6 +208,22 @@ fun TurntableScreen(
     var activeSleepPresetMinutes by remember { mutableStateOf<Int?>(null) }
     var lyricsExpanded by rememberSaveable { mutableStateOf(false) }
     var savedLyric by rememberSaveable { mutableStateOf("") }
+
+    // Advance the lyric clock independently of recomposition/player callbacks.
+    // Spotify's position events can arrive irregularly; this keeps the active line moving smoothly.
+    var lyricClockPositionMs by remember { mutableLongStateOf(playerState.positionMs) }
+    LaunchedEffect(playerState.positionMs) {
+        lyricClockPositionMs = playerState.positionMs
+    }
+    LaunchedEffect(playerState.isPlaying, playerState.positionMs) {
+        if (!playerState.isPlaying) return@LaunchedEffect
+        val anchorPosition = playerState.positionMs
+        val anchorTime = SystemClock.elapsedRealtime()
+        while (true) {
+            delay(60L)
+            lyricClockPositionMs = anchorPosition + (SystemClock.elapsedRealtime() - anchorTime)
+        }
+    }
 
     // Inline Record Sleeve Tracklist Sheet state
     var inspectedSleeve by remember { mutableStateOf<RecordSleeveTarget?>(null) }
@@ -753,7 +772,7 @@ fun TurntableScreen(
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
 
                     // Wide vintage console: spinning record at left, taped sleeve and metadata at right.
@@ -925,7 +944,7 @@ fun TurntableScreen(
                                     color = colors.antiqueBrass
                                 )
                             }
-                            val currentLineIndex = lyricsState?.lines?.indexOfLast { it.timeMs <= playerState.positionMs } ?: -1
+                            val currentLineIndex = lyricsState?.lines?.indexOfLast { it.timeMs <= lyricClockPositionMs } ?: -1
                             val lines = lyricsState?.lines.orEmpty()
                             val centerLine = if (currentLineIndex < 0) 2 else currentLineIndex
                             val lineOffsets = if (lyricsExpanded) -3..3 else -2..2
