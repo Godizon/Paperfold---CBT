@@ -95,6 +95,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -792,7 +793,7 @@ fun TurntableScreen(
                             .paperFiberGrain()
                             .stitchedBorder(insetDp = 10.dp, cornerRadiusDp = 12.dp)
                     ) {
-                        Box(Modifier.fillMaxSize().padding(10.dp)) {
+                        Box(Modifier.fillMaxSize().padding(14.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxSize(),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -803,17 +804,18 @@ fun TurntableScreen(
                                     albumArtBitmap = playerState.albumArtBitmap,
                                     hapticsEnabled = settings.hapticsEnabled,
                                     onTogglePlay = { musicEngine.togglePlayPause() },
-                                    modifier = Modifier.weight(0.60f),
+                                    modifier = Modifier.weight(0.64f).zIndex(2f),
                                     frameless = true
                                 )
                                 Column(
                                     modifier = Modifier
-                                        .weight(0.36f)
+                                        .weight(0.32f)
                                         .fillMaxSize()
                                         .padding(top = 3.dp, bottom = 3.dp)
                                         .clip(RoundedCornerShape(6.dp))
                                         .background(if (colors.isDark) Color(0xFF352E2A) else Color(0xFFFAF6F0))
-                                        .border(1.dp, colors.hairline, RoundedCornerShape(6.dp))
+                                        .paperElevationShadow(3.dp, shape = RoundedCornerShape(6.dp))
+                                        .border(0.7.dp, Color(0xFFE6D8C7), RoundedCornerShape(6.dp))
                                         .padding(horizontal = 5.dp, vertical = 4.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -822,8 +824,9 @@ fun TurntableScreen(
                                         modifier = Modifier
                                             .width(42.dp)
                                             .height(10.dp)
+                                            .offset(y = (-8).dp)
                                             .graphicsLayer { rotationZ = -3f }
-                                            .background(colors.dustyRose.copy(alpha = 0.48f))
+                                            .background(Color(0xFFE5CFC9).copy(alpha = 0.72f))
                                     )
                                     Box(
                                         modifier = Modifier
@@ -912,17 +915,16 @@ fun TurntableScreen(
                                 .fillMaxWidth()
                                 .padding(start = 7.dp, end = 2.dp, top = 8.dp, bottom = 5.dp)
                                 .height(if (lyricsExpanded) 280.dp else 218.dp)
-                                .graphicsLayer { rotationZ = 1.6f }
+                                .graphicsLayer { rotationZ = 1.5f }
                                 .clip(TornPaperShape(roughness = 2.2f))
-                                .background(Color(0xFFE9D4D3))
+                                .background(Color(0xFFE8D4D3))
                         )
                         Box(
                             Modifier
                                 .fillMaxWidth()
                                 .padding(start = 3.dp, end = 7.dp, top = 4.dp, bottom = 8.dp)
                                 .height(if (lyricsExpanded) 280.dp else 218.dp)
-                                .graphicsLayer { rotationZ = -0.7f }
-                                .graphicsLayer { rotationZ = -2.2f }
+                                .graphicsLayer { rotationZ = -2.0f }
                                 .clip(TornPaperShape(roughness = 2.0f))
                                 .background(Color(0xFFDECBB8))
                                 .border(1.dp, Color(0xFFCBBBA4), TornPaperShape(roughness = 2.0f))
@@ -935,7 +937,6 @@ fun TurntableScreen(
                                 .clip(TornPaperShape(roughness = 2.2f))
                                 .background(if (colors.isDark) Color(0xFF352E2A) else Color(0xFFFAF6F0))
                                 .paperFiberGrain(seed = 241)
-                                .paperElevationShadow(5.dp, shape = TornPaperShape(roughness = 2.2f))
                                 .border(1.dp, Color(0xFFD2C1A9), TornPaperShape(roughness = 2.2f))
                                 .padding(horizontal = 18.dp, vertical = 13.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -983,31 +984,34 @@ fun TurntableScreen(
                                 LyricsStatus.SYNCED -> {
                                     Spacer(Modifier.height(1.dp))
                                     visibleSlots.forEach { (lineIndex, line) ->
-                                        val active = line != null && lineIndex == currentLineIndex
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(if (lyricsExpanded) 27.dp else 25.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            if (active) {
-                                                WatercolorLyricStroke(Modifier.fillMaxWidth(0.88f).height(25.dp))
-                                                Text("❧", modifier = Modifier.align(Alignment.CenterStart).padding(start = 12.dp), color = colors.waxOxbloodRose.copy(alpha = 0.85f), style = typo.bodyWarm.copy(fontSize = 13.sp))
-                                                Text("❧", modifier = Modifier.align(Alignment.CenterEnd).padding(end = 12.dp).graphicsLayer { rotationY = 180f }, color = colors.waxOxbloodRose.copy(alpha = 0.85f), style = typo.bodyWarm.copy(fontSize = 13.sp))
+                                        val active = line != null && lineIndex == currentLineIndex && line.text.isNotBlank()
+                                        if (active && line != null) {
+                                            Box(
+                                                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                WatercolorLyricStroke(Modifier.matchParentSize())
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.Center
+                                                ) {
+                                                    DoubleLeafSprig(Modifier.size(16.dp, 10.dp).graphicsLayer { rotationZ = -18f })
+                                                    Text(
+                                                        line.text,
+                                                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 3.dp).zIndex(1f),
+                                                        style = typo.cardCover.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
+                                                        color = Color(0xFF2B2522),
+                                                        textAlign = TextAlign.Center,
+                                                        maxLines = 2,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    DoubleLeafSprig(Modifier.size(16.dp, 10.dp).graphicsLayer { rotationZ = 18f })
+                                                }
                                             }
-                                            if (line != null) {
-                                                Text(
-                                                    line.text,
-                                                    modifier = Modifier.fillMaxWidth(0.94f),
-                                                    style = typo.cardCover.copy(
-                                                        fontSize = if (active) 17.sp else 14.sp,
-                                                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal
-                                                    ),
-                                                    color = if (active) colors.inkPrimary else colors.inkMuted.copy(alpha = 0.82f),
-                                                    textAlign = TextAlign.Center,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
+                                        } else if (line != null && line.text.isNotBlank()) {
+                                            Box(Modifier.fillMaxWidth().height(if (lyricsExpanded) 27.dp else 25.dp), contentAlignment = Alignment.Center) {
+                                                Text(line.text, modifier = Modifier.fillMaxWidth(0.94f), style = typo.cardCover.copy(fontSize = 14.sp), color = colors.inkMuted.copy(alpha = 0.82f), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             }
                                         }
                                     }
@@ -1672,6 +1676,30 @@ private fun PressedFlowerSprig(modifier: Modifier = Modifier) {
             }
         }
         drawCircle(Color(0xFFD3A85F), size.width * 0.038f, center)
+    }
+}
+
+@Composable
+private fun DoubleLeafSprig(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val ink = Color(0xFFC89EA0)
+        val stem = Path().apply {
+            moveTo(size.width * 0.08f, size.height * 0.88f)
+            quadraticTo(size.width * 0.42f, size.height * 0.42f, size.width * 0.94f, size.height * 0.12f)
+        }
+        drawPath(stem, ink, style = Stroke(width = 1.dp.toPx(), cap = StrokeCap.Round))
+        val leaf1 = Path().apply {
+            moveTo(size.width * 0.36f, size.height * 0.57f)
+            quadraticTo(size.width * 0.10f, size.height * 0.05f, size.width * 0.58f, size.height * 0.34f)
+            quadraticTo(size.width * 0.54f, size.height * 0.50f, size.width * 0.36f, size.height * 0.57f)
+        }
+        val leaf2 = Path().apply {
+            moveTo(size.width * 0.60f, size.height * 0.38f)
+            quadraticTo(size.width * 0.58f, size.height * 0.02f, size.width * 0.94f, size.height * 0.12f)
+            quadraticTo(size.width * 0.83f, size.height * 0.38f, size.width * 0.60f, size.height * 0.38f)
+        }
+        drawPath(leaf1, ink)
+        drawPath(leaf2, ink)
     }
 }
 
