@@ -149,6 +149,15 @@ object PaperHaptics {
         }
     }
 
+    /** A wax-seal press: a slightly weightier tactile landing. */
+    fun waxCrack(view: View, enabled: Boolean) = paperSettle(view, enabled)
+
+    /** Paper crease / fold contact. */
+    fun paperFold(view: View, enabled: Boolean) = paperLift(view, enabled)
+
+    /** Soft paper sliding across a desk. */
+    fun paperTear(view: View, enabled: Boolean) = paperSelect(view, enabled)
+
     /** A restrained double confirmation for sealing, saving or completing an action. */
     fun paperSeal(view: View, enabled: Boolean) = confirmSeal(view, enabled)
 
