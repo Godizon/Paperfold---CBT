@@ -33,6 +33,10 @@ class MusicEngine(
     val localController: LocalAudioController = LocalAudioController(context),
     private val repository: PaperfoldRepository? = null
 ) {
+    private val lyricsRepository = LyricsRepository(context, repository?.cachedLyricsDao, spotifyController.webApi.sharedHttpClient())
+    private val _lyrics = MutableStateFlow<LyricsResult?>(null)
+    val lyrics: StateFlow<LyricsResult?> = _lyrics.asStateFlow()
+
     private val activeSource = MutableStateFlow(MusicSource.LOCAL)
     private val sleepTimerRemainingSec = MutableStateFlow<Int?>(null)
     private val _miniPlayerDismissed = MutableStateFlow(false)
@@ -149,6 +153,30 @@ class MusicEngine(
                     localController.refreshPosition()
                 }
                 delay(500L)
+            }
+        }
+        scope.launch {
+            var lyricsTrackKey = ""
+            state.collect { player ->
+                val uri = player.trackUri
+                val key = if (uri.isBlank()) "" else "${player.source.name}:$uri"
+                if (key != lyricsTrackKey) {
+                    lyricsTrackKey = key
+                    if (key.isBlank()) {
+                        _lyrics.value = null
+                    } else {
+                        _lyrics.value = LyricsResult(LyricsStatus.LOADING)
+                        val result = lyricsRepository.getLyrics(
+                            trackKey = key,
+                            artist = player.artist,
+                            title = player.title,
+                            album = player.albumName,
+                            durationMs = player.durationMs,
+                            localTrackUri = uri.takeUnless { it.startsWith("spotify:") }
+                        )
+                        if (lyricsTrackKey == key) _lyrics.value = result
+                    }
+                }
             }
         }
         scope.launch {
