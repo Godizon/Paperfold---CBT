@@ -367,7 +367,7 @@ fun VintageVinylTurntable(
                         // arm. A parent-sized click target stays behind when the arm swings
                         // outward in its lifted/paused position.
                         .graphicsLayer {
-                            transformOrigin = TransformOrigin(pivotFractionX = 0.94f, pivotFractionY = 0.14f)
+                            transformOrigin = TransformOrigin(pivotFractionX = 0.90f, pivotFractionY = 0.14f)
                             rotationZ = tonearmRotation
                         }
                         .clickable(
@@ -381,12 +381,12 @@ fun VintageVinylTurntable(
                         .semantics { contentDescription = "Turntable tonearm" }
                         .testTag("vinyl_tonearm")
                 ) {
-                    val pivot = Offset(size.width * 0.94f, size.height * 0.14f)
-                    val elbow = Offset(size.width * 0.57f, size.height * 0.72f)
+                    val pivot = Offset(size.width * 0.90f, size.height * 0.14f)
+                    val elbow = Offset(size.width * 0.62f, size.height * 0.72f)
                     // The wider arm canvas lets the cartridge reach inward over the record.
                     // Keep the gimbal at the same screen position while moving the stylus
                     // approximately 28dp toward the platter from its previous off-disc position.
-                    val head = Offset(size.width * 0.38f, size.height * 0.82f)
+                    val head = Offset(size.width * 0.50f, size.height * 0.82f)
 
                     // Subtle shadow beneath arm
                     drawLine(
