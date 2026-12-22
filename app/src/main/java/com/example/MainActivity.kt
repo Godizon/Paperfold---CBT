@@ -788,8 +788,8 @@ private fun PaperfoldButterflySurprise(
     BoxWithConstraints(modifier = modifier) {
         val widthPx = with(density) { maxWidth.toPx() }
         val heightPx = with(density) { maxHeight.toPx() }
-        val cardWidth = 132.dp
-        val cardHeight = 82.dp
+        val cardWidth = 88.dp
+        val cardHeight = 76.dp
         val cardWidthPx = with(density) { cardWidth.toPx() }
         val cardHeightPx = with(density) { cardHeight.toPx() }
         val p = progress.value
@@ -807,7 +807,7 @@ private fun PaperfoldButterflySurprise(
         }
         val visible = p > 0f && p < 2f
         if (visible) {
-            Row(
+            Box(
                 modifier = Modifier
                     .offset { IntOffset(x.toInt(), y.toInt()) }
                     .graphicsLayer {
@@ -833,20 +833,23 @@ private fun PaperfoldButterflySurprise(
                             }
                         }
                     },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                contentAlignment = Alignment.Center
             ) {
                 if (noteRevealed) {
                     Box(
                         modifier = Modifier
                             .size(190.dp, 112.dp)
-                            .clip(RoundedCornerShape(3.dp))
+                            .clip(RoundedCornerShape(2.dp))
                             .background(colors.cardstockPrimary)
-                            .border(0.7.dp, colors.antiqueBrass.copy(alpha = 0.55f), RoundedCornerShape(3.dp))
                             .paperFiberGrain(seed = 714)
                             .padding(horizontal = 15.dp, vertical = 13.dp),
                         contentAlignment = Alignment.Center
                     ) {
+                        Canvas(Modifier.matchParentSize()) {
+                            val crease = colors.antiqueBrass.copy(alpha = 0.30f)
+                            drawLine(crease, Offset(size.width * 0.5f, 0f), Offset(size.width * 0.5f, size.height), 1.dp.toPx())
+                            drawLine(crease, Offset(0f, size.height * 0.5f), Offset(size.width, size.height * 0.5f), 1.dp.toPx())
+                        }
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text(
                                 "I love you",
@@ -862,34 +865,50 @@ private fun PaperfoldButterflySurprise(
                         }
                     }
                 } else {
-                    Canvas(Modifier.size(76.dp, 70.dp)) {
-                        val mid = Offset(size.width * 0.5f, size.height * 0.55f)
-                        val wingHeight = size.height * 0.40f
-                        val wingWidth = size.width * 0.43f
-                        val leftWing = Path().apply {
-                            moveTo(mid.x, mid.y)
-                            cubicTo(mid.x - wingWidth * 0.12f, mid.y - wingHeight * 1.10f, mid.x - wingWidth * 1.15f, mid.y - wingHeight * 1.05f, mid.x - wingWidth, mid.y - wingHeight * 0.10f)
-                            cubicTo(mid.x - wingWidth * 0.95f, mid.y + wingHeight * 0.48f, mid.x - wingWidth * 0.25f, mid.y + wingHeight * 0.60f, mid.x, mid.y)
+                    Canvas(Modifier.size(88.dp, 76.dp)) {
+                        val center = Offset(size.width * 0.5f, size.height * 0.53f)
+                        val wingSpan = size.width * 0.46f
+                        val upper = size.height * 0.43f
+                        val lower = size.height * 0.37f
+                        val leftUpper = Path().apply {
+                            moveTo(center.x, center.y)
+                            lineTo(center.x - wingSpan, center.y - upper)
+                            lineTo(center.x - wingSpan * 0.78f, center.y + upper * 0.12f)
                             close()
                         }
-                        val rightWing = Path().apply {
-                            moveTo(mid.x, mid.y)
-                            cubicTo(mid.x + wingWidth * 0.12f, mid.y - wingHeight * 1.10f, mid.x + wingWidth * 1.15f, mid.y - wingHeight * 1.05f, mid.x + wingWidth, mid.y - wingHeight * 0.10f)
-                            cubicTo(mid.x + wingWidth * 0.95f, mid.y + wingHeight * 0.48f, mid.x + wingWidth * 0.25f, mid.y + wingHeight * 0.60f, mid.x, mid.y)
+                        val leftLower = Path().apply {
+                            moveTo(center.x, center.y)
+                            lineTo(center.x - wingSpan * 0.78f, center.y + upper * 0.12f)
+                            lineTo(center.x - wingSpan * 0.36f, center.y + lower)
                             close()
                         }
-                        drawContext.transform.scale(wingFlap, 1f, mid)
-                        drawPath(leftWing, Color(0xFFD7B9B0))
-                        drawPath(rightWing, Color(0xFFC7BBA0))
-                        drawPath(leftWing, colors.antiqueBrass.copy(alpha = 0.9f), style = Stroke(1.2.dp.toPx()))
-                        drawPath(rightWing, colors.antiqueBrass.copy(alpha = 0.9f), style = Stroke(1.2.dp.toPx()))
-                        drawContext.transform.scale(1f / wingFlap.coerceAtLeast(0.18f), 1f, mid)
-                        drawLine(colors.antiqueBrass.copy(alpha = 0.8f), mid, Offset(mid.x - wingWidth * 0.78f, mid.y - wingHeight * 0.52f), 0.8.dp.toPx())
-                        drawLine(colors.antiqueBrass.copy(alpha = 0.8f), mid, Offset(mid.x + wingWidth * 0.78f, mid.y - wingHeight * 0.52f), 0.8.dp.toPx())
-                        drawLine(colors.inkSecondary, Offset(mid.x, mid.y - 5.dp.toPx()), Offset(mid.x, mid.y + 12.dp.toPx()), 1.8.dp.toPx(), cap = StrokeCap.Round)
-                        drawCircle(colors.waxOxbloodRose, radius = 2.dp.toPx(), center = Offset(mid.x, mid.y - 6.dp.toPx()))
-                        drawLine(colors.inkMuted, Offset(mid.x, mid.y - 6.dp.toPx()), Offset(mid.x - 4.dp.toPx(), mid.y - 13.dp.toPx()), 1.dp.toPx())
-                        drawLine(colors.inkMuted, Offset(mid.x, mid.y - 6.dp.toPx()), Offset(mid.x + 4.dp.toPx(), mid.y - 13.dp.toPx()), 1.dp.toPx())
+                        val rightUpper = Path().apply {
+                            moveTo(center.x, center.y)
+                            lineTo(center.x + wingSpan, center.y - upper * 0.58f)
+                            lineTo(center.x + wingSpan * 0.82f, center.y + upper * 0.10f)
+                            close()
+                        }
+                        val rightLower = Path().apply {
+                            moveTo(center.x, center.y)
+                            lineTo(center.x + wingSpan * 0.82f, center.y + upper * 0.10f)
+                            lineTo(center.x + wingSpan * 0.42f, center.y + lower)
+                            close()
+                        }
+                        drawContext.transform.scale(wingFlap, 1f, center)
+                        drawPath(leftUpper, Color(0xFFD7B9B0))
+                        drawPath(leftLower, Color(0xFFC7BBA0))
+                        drawPath(rightUpper, Color(0xFFE2C9A5))
+                        drawPath(rightLower, Color(0xFFD0A88D))
+                        val fold = colors.antiqueBrass.copy(alpha = 0.85f)
+                        listOf(leftUpper, leftLower, rightUpper, rightLower).forEach {
+                            drawPath(it, fold, style = Stroke(1.1.dp.toPx()))
+                        }
+                        drawContext.transform.scale(1f / wingFlap.coerceAtLeast(0.18f), 1f, center)
+                        drawLine(colors.inkSecondary, Offset(center.x, center.y - 7.dp.toPx()), Offset(center.x, center.y + 13.dp.toPx()), 2.dp.toPx(), cap = StrokeCap.Round)
+                        drawLine(fold, center, Offset(center.x - wingSpan * 0.78f, center.y - upper * 0.88f), 0.9.dp.toPx())
+                        drawLine(fold, center, Offset(center.x + wingSpan * 0.78f, center.y - upper * 0.48f), 0.9.dp.toPx())
+                        drawLine(colors.inkMuted, Offset(center.x, center.y - 7.dp.toPx()), Offset(center.x - 4.dp.toPx(), center.y - 14.dp.toPx()), 1.dp.toPx())
+                        drawLine(colors.inkMuted, Offset(center.x, center.y - 7.dp.toPx()), Offset(center.x + 4.dp.toPx(), center.y - 14.dp.toPx()), 1.dp.toPx())
                     }
                 }
             }
