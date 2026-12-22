@@ -1,6 +1,7 @@
 package com.example.ui
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.ActivityCompletionEntity
@@ -13,6 +14,7 @@ import com.example.data.PaperfoldRepository
 import com.example.data.PaperfoldSettings
 import com.example.data.PreferencesManager
 import com.example.data.RegulationSessionEntity
+import com.example.data.SeasonalPlaylistRef
 import com.example.data.ThemeMode
 import com.example.data.ThoughtCheckEntity
 import com.example.data.ThoughtRecordEntity
@@ -21,6 +23,7 @@ import com.example.data.cycle.CycleDateUtils
 import com.example.data.cycle.CyclePeriodHelper
 import com.example.data.cycle.CycleSeason
 import com.example.data.cycle.CycleState
+import com.example.data.music.MusicEngine
 import com.example.notifications.CycleReminderScheduler
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -40,6 +43,7 @@ sealed interface AppDestination {
     data object Exercise4PopupSos : AppDestination
     data object CrumpleAndToss : AppDestination
     data object SecretPocketNotes : AppDestination
+    data object Turntable : AppDestination
 }
 
 data class ThoughtRecordSeed(
@@ -51,6 +55,7 @@ class PaperfoldViewModel(application: Application) : AndroidViewModel(applicatio
     private val db = PaperfoldDatabase.getInstance(application)
     private val repository = PaperfoldRepository(db)
     val prefs = PreferencesManager(application)
+    val musicEngine = MusicEngine(application, viewModelScope, repository = repository)
 
     private val _selectedTab = MutableStateFlow(DeskTab.DESK)
     val selectedTab: StateFlow<DeskTab> = _selectedTab.asStateFlow()
@@ -234,6 +239,14 @@ class PaperfoldViewModel(application: Application) : AndroidViewModel(applicatio
             _recordSeed.value = null
         }
         _destination.value = dest
+    }
+
+    fun openTurntable(autoPlayUri: String? = null) {
+        _recordSeed.value = null
+        if (!autoPlayUri.isNullOrBlank()) {
+            musicEngine.playUri(autoPlayUri)
+        }
+        _destination.value = AppDestination.Turntable
     }
 
     fun goBackHome() {
@@ -571,6 +584,48 @@ class PaperfoldViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun setSeasonalPlaylist(seasonKey: String, ref: SeasonalPlaylistRef?) = viewModelScope.launch {
+        prefs.setSeasonalPlaylist(seasonKey, ref)
+        if (ref == null) {
+            showToast("Seasonal playlist pin removed")
+        } else {
+            showToast("Pinned \"${ref.title}\"")
+        }
+    }
+
+    fun setAutoPlayAmbienceWithBreather(enabled: Boolean) = viewModelScope.launch {
+        prefs.setAutoPlayAmbienceWithBreather(enabled)
+    }
+
+    fun setMusicEnabled(enabled: Boolean) = viewModelScope.launch {
+        prefs.setMusicEnabled(enabled)
+        if (!enabled) {
+            musicEngine.pauseAll()
+            if (_destination.value == AppDestination.Turntable) {
+                _destination.value = AppDestination.Home
+            }
+        }
+    }
+
+    fun recordMusicSearch(query: String) = viewModelScope.launch {
+        prefs.recordMusicSearch(query)
+    }
+
+    fun clearMusicSearches() = viewModelScope.launch {
+        prefs.clearMusicSearches()
+    }
+
+    fun handleSpotifyRedirectUri(uri: Uri?) {
+        musicEngine.spotifyController.handleRedirectUri(uri) { ok, msg ->
+            if (ok) {
+                showToast("Spotify connected")
+                musicEngine.refreshRecordCrate(force = true)
+            } else if (!msg.isNullOrBlank()) {
+                showToast(msg)
+            }
+        }
+    }
+
     // Offline SAF Backup
     suspend fun buildBackupJson(): String = repository.exportBackupJson(settings.value)
 
@@ -591,5 +646,10 @@ class PaperfoldViewModel(application: Application) : AndroidViewModel(applicatio
                 .onSuccess { count -> showToast("Restored $count keepsake entries") }
                 .onFailure { showToast("Could not read that keepsake file") }
         }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        musicEngine.release()
     }
 }

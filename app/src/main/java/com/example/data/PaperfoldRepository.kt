@@ -181,6 +181,7 @@ class PaperfoldRepository(private val db: PaperfoldDatabase) {
         db.keepsakeNoteDao().observeByCategory(PaperfoldDefaults.CATEGORY_SECRET_LOVE_NOTE)
     val cycleLogs: Flow<List<CycleLogEntity>> = db.cycleLogDao().observeAll()
     val dailyComfortLogs: Flow<List<DailyComfortLogEntity>> = db.dailyComfortLogDao().observeAll()
+    val recentSpun: Flow<List<RecentSpunEntity>> = db.recentSpunDao().observeRecent(limit = 20)
 
     suspend fun ensureSeeded() {
         val existingTickets = db.activityTicketDao().getAllSnapshot()
@@ -311,6 +312,59 @@ class PaperfoldRepository(private val db: PaperfoldDatabase) {
             db.keepsakeNoteDao().update(note.copy(isUnlocked = true))
         }
     }
+
+    suspend fun recordSpunTrack(
+        uri: String,
+        trackId: String,
+        title: String,
+        artist: String,
+        artworkUrl: String? = null,
+        source: String = "SPOTIFY",
+        durationMs: Long = 0L,
+        playedAtMs: Long = System.currentTimeMillis()
+    ) {
+        if (uri.isBlank() || title.isBlank()) return
+        db.recentSpunDao().upsert(
+            RecentSpunEntity(
+                uri = uri,
+                trackId = trackId.ifBlank { uri.substringAfterLast(':') },
+                title = title.trim(),
+                artist = artist.trim(),
+                artworkUrl = artworkUrl,
+                source = source,
+                durationMs = durationMs.coerceAtLeast(0L),
+                playedAtMs = playedAtMs
+            )
+        )
+        db.recentSpunDao().trimToLatest(keepCount = 20)
+    }
+
+    suspend fun mergeRemoteRecentlyPlayed(items: List<com.example.data.music.MusicCatalogItem>) {
+        if (items.isEmpty()) return
+        val existing = db.recentSpunDao().getRecentSnapshot(limit = 20).associateBy { it.uri }
+        val baseNow = System.currentTimeMillis()
+        val toInsert = items.take(20).mapIndexedNotNull { idx, item ->
+            if (item.uri.isBlank() || item.title.isBlank()) return@mapIndexedNotNull null
+            val existingRow = existing[item.uri]
+            RecentSpunEntity(
+                uri = item.uri,
+                trackId = item.id.ifBlank { item.uri.substringAfterLast(':') },
+                title = item.title,
+                artist = item.subtitle,
+                artworkUrl = item.artworkUrl ?: existingRow?.artworkUrl,
+                source = if (item.uri.startsWith("spotify:")) "SPOTIFY" else "LOCAL",
+                durationMs = if (item.durationMs > 0L) item.durationMs else (existingRow?.durationMs ?: 0L),
+                playedAtMs = existingRow?.playedAtMs ?: (baseNow - idx * 1_000L)
+            )
+        }
+        if (toInsert.isNotEmpty()) {
+            db.recentSpunDao().upsertAll(toInsert)
+            db.recentSpunDao().trimToLatest(keepCount = 20)
+        }
+    }
+
+    suspend fun getRecentSpunSnapshot(limit: Int = 20): List<RecentSpunEntity> =
+        db.recentSpunDao().getRecentSnapshot(limit)
 
     suspend fun exportBackupJson(cycleSettings: PaperfoldSettings? = null): String {
         val root = JSONObject()

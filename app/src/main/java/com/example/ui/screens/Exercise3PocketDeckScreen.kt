@@ -44,6 +44,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
@@ -95,6 +96,7 @@ import androidx.compose.ui.zIndex
 import com.example.data.ActivityCompletionEntity
 import com.example.data.ActivityTicketEntity
 import com.example.data.PaperfoldSettings
+import com.example.data.SeasonalPlaylistRef
 import com.example.data.computeRemainingTimerSeconds
 import com.example.data.cycle.CycleSeason
 import com.example.data.cycle.CycleState
@@ -134,7 +136,10 @@ fun Exercise3PocketDeckScreen(
     onSaveActiveTimer: (ticketId: Long, totalSec: Int, remainingSec: Int, endElapsedMs: Long, endEpochMs: Long) -> Unit = { _, _, _, _, _ -> },
     onClearActiveTimer: () -> Unit = {},
     preselectRestTicket: Boolean = false,
-    onConsumePreselectRestTicket: () -> Unit = {}
+    onConsumePreselectRestTicket: () -> Unit = {},
+    musicEnabled: Boolean = true,
+    seasonalPinnedPlaylist: SeasonalPlaylistRef? = null,
+    onOpenTurntable: (autoPlayUri: String?) -> Unit = {}
 ) {
     val colors = PaperStudio.colors
     val typo = PaperStudio.typography
@@ -972,6 +977,48 @@ fun Exercise3PocketDeckScreen(
                                 color = colors.inkSecondary,
                                 textAlign = TextAlign.Center
                             )
+
+                            val isMusicTicket = active.iconKey == "music" ||
+                                active.title.contains("enjoyable music", ignoreCase = true)
+                            if (musicEnabled && isMusicTicket) {
+                                val seasonPlaylistUri = if (cycleState.isEnabled) seasonalPinnedPlaylist?.uri else null
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            PaperHaptics.claspClick(view, settings.hapticsEnabled)
+                                            onOpenTurntable(seasonPlaylistUri)
+                                        },
+                                        shape = RoundedCornerShape(12.dp),
+                                        border = BorderStroke(1.2.dp, colors.antiqueBrass),
+                                        modifier = Modifier
+                                            .height(48.dp)
+                                            .testTag("ex3_open_turntable_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Album,
+                                            contentDescription = null,
+                                            tint = colors.inkPrimary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = "Open Turntable →",
+                                            style = typo.bodyUi.copy(fontWeight = FontWeight.SemiBold),
+                                            color = colors.inkPrimary
+                                        )
+                                    }
+                                    if (cycleState.isEnabled && seasonalPinnedPlaylist != null) {
+                                        Text(
+                                            text = "Ready to spin: ${seasonalPinnedPlaylist.title}",
+                                            style = typo.bodyUi.copy(fontSize = 11.5.sp, fontStyle = FontStyle.Italic),
+                                            color = colors.inkSecondary
+                                        )
+                                    }
+                                }
+                            }
 
                             // Pinned mini-slip tucked underneath for "Complete one small achievable task"
                             if (active.iconKey == "task") {

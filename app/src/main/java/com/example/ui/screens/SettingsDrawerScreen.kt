@@ -1,11 +1,15 @@
 package com.example.ui.screens
 
 import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -39,9 +43,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material.icons.rounded.Add
@@ -97,6 +103,7 @@ import com.example.data.ThemeMode
 import com.example.data.cycle.CycleCalculator
 import com.example.data.cycle.CycleDateUtils
 import com.example.data.cycle.CycleState
+import com.example.data.music.MusicEngine
 import com.example.ui.cards.IvoryBrassToggleSlider
 import com.example.ui.craft.BrassBrad
 import com.example.ui.craft.RubberInkStamp
@@ -143,6 +150,9 @@ fun SettingsDrawerScreen(
     onToast: (String) -> Unit,
     onReplayStartupCard: () -> Unit = {},
     onReplayGuidedTour: () -> Unit = {},
+    onSetMusicEnabled: (Boolean) -> Unit = {},
+    onSetAutoPlayAmbienceWithBreather: (Boolean) -> Unit = {},
+    musicEngine: MusicEngine? = null,
     modifier: Modifier = Modifier
 ) {
     val colors = PaperStudio.colors
@@ -198,6 +208,19 @@ fun SettingsDrawerScreen(
         }
     }
 
+    val localMusicPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        if (uris.isNotEmpty() && musicEngine != null) {
+            scope.launch {
+                val added = musicEngine.localController.addPickedAudioUris(uris)
+                if (added.isNotEmpty()) {
+                    onToast("Added ${added.size} local track${if (added.size == 1) "" else "s"}")
+                }
+            }
+        }
+    }
+
     // Open warm wooden stationery drawer backdrop
     Box(
         modifier = modifier
@@ -230,7 +253,7 @@ fun SettingsDrawerScreen(
                     RubberInkStamp(text = "Desk Drawer", inkColor = colors.antiqueBrass, rotationDegrees = -1f)
                     Text("Preferences", style = typo.displayTitle, color = colors.inkPrimary)
                     Text(
-                        "Everything stays offline on this device. Zero accounts, zero internet permission.",
+                        "Your journal, mood logs & cycle stay 100% offline. Internet is used only for optional Spotify song search.",
                         style = typo.bodyUi.copy(fontSize = 13.5.sp),
                         color = colors.inkSecondary
                     )
@@ -814,6 +837,169 @@ fun SettingsDrawerScreen(
                 }
             }
 
+            // Compartment 3b: Music Room
+            item {
+                val reducedMotion = LocalReducedMotion.current
+                val isSpotifyAvailable = musicEngine?.isSpotifyAvailable == true
+                val isSpotifyAuthorized by (musicEngine?.isSpotifyAuthorized
+                    ?: remember { kotlinx.coroutines.flow.MutableStateFlow(false) })
+                    .collectAsStateWithLifecycle()
+                val spotifyDisplayName by (musicEngine?.spotifyDisplayName
+                    ?: remember { kotlinx.coroutines.flow.MutableStateFlow<String?>(null) })
+                    .collectAsStateWithLifecycle()
+
+                DrawerKraftCompartment(label = "Music Room") {
+                    SettingToggleRow(
+                        title = "Enable Music Room",
+                        subtitle = "Show vintage turntable shortcut & floating ticket slip",
+                        checked = settings.musicEnabled,
+                        hapticsEnabled = settings.hapticsEnabled,
+                        onCheckedChange = onSetMusicEnabled,
+                        testTag = "toggle_music_enabled"
+                    )
+
+                    AnimatedVisibility(
+                        visible = settings.musicEnabled,
+                        enter = if (reducedMotion) {
+                            fadeIn(animationSpec = androidx.compose.animation.core.tween(120))
+                        } else {
+                            expandVertically(
+                                animationSpec = androidx.compose.animation.core.spring(
+                                    dampingRatio = 0.72f,
+                                    stiffness = 170f
+                                )
+                            ) + fadeIn(animationSpec = androidx.compose.animation.core.tween(220))
+                        },
+                        exit = if (reducedMotion) {
+                            fadeOut(animationSpec = androidx.compose.animation.core.tween(120))
+                        } else {
+                            shrinkVertically() + fadeOut(animationSpec = androidx.compose.animation.core.tween(180))
+                        }
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            // Spotify Connection cream slip
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = colors.cardstockSecondary.copy(alpha = if (colors.isDark) 0.36f else 0.52f),
+                                border = BorderStroke(0.9.dp, colors.antiqueBrass.copy(alpha = 0.42f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Album,
+                                            contentDescription = null,
+                                            tint = colors.antiqueBrass,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Column {
+                                            Text(
+                                                text = "Spotify Connection",
+                                                style = typo.bodyWarm.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+                                                color = colors.inkPrimary
+                                            )
+                                            val statusText = when {
+                                                !isSpotifyAvailable -> "Not configured in build"
+                                                isSpotifyAuthorized && !spotifyDisplayName.isNullOrBlank() -> "Connected as $spotifyDisplayName"
+                                                isSpotifyAuthorized -> "Connected"
+                                                else -> "Not connected"
+                                            }
+                                            Text(
+                                                text = statusText,
+                                                style = typo.bodyUi.copy(fontSize = 12.sp),
+                                                color = colors.inkSecondary,
+                                                modifier = Modifier.testTag("spotify_connection_status")
+                                            )
+                                        }
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            PaperHaptics.claspClick(view, settings.hapticsEnabled)
+                                            val engine = musicEngine ?: return@OutlinedButton
+                                            if (isSpotifyAuthorized) {
+                                                engine.spotifyController.signOut()
+                                                onToast("Spotify disconnected")
+                                            } else {
+                                                val activity = context.findDrawerActivity()
+                                                if (activity == null) {
+                                                    onToast("Open from app window to connect Spotify")
+                                                    return@OutlinedButton
+                                                }
+                                                scope.launch {
+                                                    val launched = engine.spotifyController.launchPkceLogin(activity)
+                                                    if (!launched) {
+                                                        val err = engine.spotifyController.state.value.errorMessage
+                                                            ?: "Spotify isn't configured in this build"
+                                                        onToast(err)
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        enabled = isSpotifyAvailable || isSpotifyAuthorized,
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = BorderStroke(1.dp, colors.antiqueBrass.copy(alpha = 0.7f)),
+                                        modifier = Modifier
+                                            .height(48.dp)
+                                            .testTag("spotify_connection_button")
+                                    ) {
+                                        Text(
+                                            text = if (isSpotifyAuthorized) "Disconnect" else "Connect",
+                                            color = colors.inkPrimary
+                                        )
+                                    }
+                                }
+                            }
+
+                            SettingToggleRow(
+                                title = "Soft ambience while breathing",
+                                subtitle = "Gently fade in rain during Card 01 breathing",
+                                checked = settings.autoPlayAmbienceWithBreather,
+                                hapticsEnabled = settings.hapticsEnabled,
+                                onCheckedChange = onSetAutoPlayAmbienceWithBreather,
+                                testTag = "toggle_breather_ambience"
+                            )
+
+                            OutlinedButton(
+                                onClick = {
+                                    PaperHaptics.softTick(view, settings.hapticsEnabled)
+                                    localMusicPickerLauncher.launch(arrayOf("audio/*"))
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, colors.hairline),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("settings_pick_local_music_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.FolderOpen,
+                                    contentDescription = null,
+                                    tint = colors.inkPrimary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text("Pick local music files", color = colors.inkPrimary)
+                            }
+                        }
+                    }
+                }
+            }
+
             // Compartment 4: Privacy
             item {
                 DrawerKraftCompartment(label = "Privacy") {
@@ -1296,4 +1482,10 @@ private fun CadenceRow(
             }
         }
     }
+}
+
+private tailrec fun Context.findDrawerActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findDrawerActivity()
+    else -> null
 }

@@ -168,3 +168,24 @@ interface DailyComfortLogDao {
     @Query("DELETE FROM daily_comfort_logs WHERE epochDay = :epochDay")
     suspend fun deleteByDay(epochDay: Long)
 }
+
+@Dao
+interface RecentSpunDao {
+    @Query("SELECT * FROM recent_spun ORDER BY playedAtMs DESC LIMIT :limit")
+    fun observeRecent(limit: Int = 20): Flow<List<RecentSpunEntity>>
+
+    @Query("SELECT * FROM recent_spun ORDER BY playedAtMs DESC LIMIT :limit")
+    suspend fun getRecentSnapshot(limit: Int = 20): List<RecentSpunEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: RecentSpunEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(entities: List<RecentSpunEntity>)
+
+    @Query("DELETE FROM recent_spun WHERE uri NOT IN (SELECT uri FROM recent_spun ORDER BY playedAtMs DESC LIMIT :keepCount)")
+    suspend fun trimToLatest(keepCount: Int = 20)
+
+    @Query("DELETE FROM recent_spun")
+    suspend fun clearAll()
+}

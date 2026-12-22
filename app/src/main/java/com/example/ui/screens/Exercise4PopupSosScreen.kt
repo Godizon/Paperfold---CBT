@@ -117,7 +117,9 @@ fun Exercise4PopupSosScreen(
     onBack: () -> Unit,
     onToast: (String) -> Unit,
     onComplete: (RegulationSessionEntity, AppDestination) -> Unit,
-    onOpenCrumpleToss: () -> Unit = {}
+    onOpenCrumpleToss: () -> Unit = {},
+    onBeginBreatherAmbience: () -> Unit = {},
+    onEndBreatherAmbience: () -> Unit = {}
 ) {
     val colors = PaperStudio.colors
     val typo = PaperStudio.typography
@@ -270,6 +272,24 @@ fun Exercise4PopupSosScreen(
             rippleProgress.snapTo(0f)
             holdPollenProgress.snapTo(0f)
         }
+    }
+
+    // Optional soft ambience fade-in strictly during Step 2 (Breathe)
+    LaunchedEffect(
+        step,
+        isAppResumed,
+        isClosing,
+        settings.musicEnabled,
+        settings.autoPlayAmbienceWithBreather
+    ) {
+        if (step == 1 && isAppResumed && !isClosing && settings.musicEnabled && settings.autoPlayAmbienceWithBreather) {
+            onBeginBreatherAmbience()
+        } else {
+            onEndBreatherAmbience()
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose { onEndBreatherAmbience() }
     }
 
     fun copyPhrase() {

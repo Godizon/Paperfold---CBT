@@ -20,6 +20,7 @@ android {
     versionName = "1.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    buildConfigField("String", "SPOTIFY_REDIRECT_URI", "\"paperfold://callback\"")
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
@@ -105,7 +106,7 @@ dependencies {
   // implementation(libs.androidx.navigation.compose)
   implementation(libs.androidx.room.ktx)
   implementation(libs.androidx.room.runtime)
-  // implementation(libs.coil.compose)
+  implementation(libs.coil.compose)
   // implementation(libs.converter.moshi)
   // implementation(libs.firebase.ai)
   // Uncomment to use Firestore:
@@ -123,9 +124,16 @@ dependencies {
   implementation(libs.kotlinx.coroutines.core)
   // implementation(libs.logging.interceptor)
   // implementation(libs.moshi.kotlin)
-  // implementation(libs.okhttp)
+  implementation(libs.okhttp)
   // implementation(libs.play.services.location)
   // implementation(libs.retrofit)
+  // Music Room: Spotify App Remote (local AAR), Browser Custom Tabs OAuth PKCE, Gson, and Media3 offline audio
+  implementation(files("libs/spotify-app-remote-release-0.8.0.aar"))
+  // implementation(libs.spotify.auth)
+  implementation(libs.androidx.browser)
+  implementation(libs.gson)
+  implementation(libs.androidx.media3.exoplayer)
+  implementation(libs.androidx.media3.session)
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.core)
   testImplementation(libs.androidx.junit)

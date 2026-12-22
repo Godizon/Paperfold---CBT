@@ -101,3 +101,15 @@ data class DailyComfortLogEntity(
     val comfortTagsCsv: String = "",
     val manualSeasonOverride: String? = null // CycleSeason.name
 )
+
+@Entity(tableName = "recent_spun")
+data class RecentSpunEntity(
+    @PrimaryKey val uri: String,
+    val trackId: String,
+    val title: String,
+    val artist: String,
+    val artworkUrl: String? = null,
+    val source: String = "SPOTIFY",
+    val durationMs: Long = 0L,
+    val playedAtMs: Long
+)

@@ -16,9 +16,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         RegulationSessionEntity::class,
         KeepsakeNoteEntity::class,
         CycleLogEntity::class,
-        DailyComfortLogEntity::class
+        DailyComfortLogEntity::class,
+        RecentSpunEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class PaperfoldDatabase : RoomDatabase() {
@@ -30,6 +31,7 @@ abstract class PaperfoldDatabase : RoomDatabase() {
     abstract fun keepsakeNoteDao(): KeepsakeNoteDao
     abstract fun cycleLogDao(): CycleLogDao
     abstract fun dailyComfortLogDao(): DailyComfortLogDao
+    abstract fun recentSpunDao(): RecentSpunDao
 
     companion object {
         @Volatile
@@ -75,6 +77,26 @@ abstract class PaperfoldDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `recent_spun` (
+                        `uri` TEXT NOT NULL,
+                        `trackId` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `artist` TEXT NOT NULL,
+                        `artworkUrl` TEXT,
+                        `source` TEXT NOT NULL,
+                        `durationMs` INTEGER NOT NULL,
+                        `playedAtMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`uri`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): PaperfoldDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -82,7 +104,7 @@ abstract class PaperfoldDatabase : RoomDatabase() {
                     PaperfoldDatabase::class.java,
                     "paperfold_keepsake.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build()
                 INSTANCE = instance
                 instance

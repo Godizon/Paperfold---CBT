@@ -48,6 +48,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.ConfirmationNumber
 import androidx.compose.material.icons.outlined.Eco
@@ -169,6 +170,7 @@ fun DeskScreen(
     hasSeasonSecretNote: Boolean = false,
     cycleState: CycleState = CycleState(),
     onOpenAlmanac: () -> Unit = {},
+    onOpenTurntable: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val colors = PaperStudio.colors
@@ -925,6 +927,69 @@ fun DeskScreen(
                     floralDots = true,
                     modifier = Modifier.align(Alignment.TopEnd).offset(x = (-18).dp, y = (-5).dp)
                 )
+            }
+
+            if (settings.musicEnabled) {
+                Spacer(modifier = Modifier.height(14.dp))
+                Surface(
+                    onClick = {
+                        PaperHaptics.softTick(view, settings.hapticsEnabled)
+                        onOpenTurntable()
+                    },
+                    shape = RoundedCornerShape(16.dp),
+                    color = colors.cardstockPrimary.copy(alpha = if (colors.isDark) 0.78f else 0.92f),
+                    border = BorderStroke(1.dp, colors.antiqueBrass.copy(alpha = 0.55f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 560.dp)
+                        .padding(horizontal = 24.dp)
+                        .paperElevationShadow(2.dp, shape = RoundedCornerShape(16.dp))
+                        .paperFiberGrain(seed = 711)
+                        .stitchedBorder(insetDp = 5.dp, cornerRadiusDp = 12.dp)
+                        .testTag("desk_turntable_button")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(colors.antiqueBrass.copy(alpha = 0.22f))
+                                .border(1.dp, colors.antiqueBrass.copy(alpha = 0.75f), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Album,
+                                contentDescription = null,
+                                tint = colors.inkPrimary,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Turntable",
+                                style = typo.bodyWarm.copy(fontSize = 15.5.sp),
+                                color = colors.inkPrimary
+                            )
+                            Text(
+                                text = "Music & cozy rain",
+                                style = typo.stampMono.copy(fontSize = 10.sp),
+                                color = colors.inkSecondary
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                            contentDescription = "Open Turntable",
+                            tint = colors.brassShadow,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
             }
         }
 

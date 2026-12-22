@@ -13,6 +13,11 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import android.net.Uri
+import com.example.data.music.SpotifyController
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -450,6 +455,306 @@ class MainActivitySmokeTest {
         } finally {
             composeRule.mainClock.autoAdvance = true
             ensureCycleMode(false)
+        }
+    }
+
+    @Test
+    fun `music room desk shortcut, drawer toggle, and todays sound cycle gating work end to end`() {
+        enterDesk()
+
+        // Drawer shows honest offline + optional Spotify copy and Music Room toggle
+        composeRule.onNodeWithTag("nav_tab_settings").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(
+            "Your journal, mood logs & cycle stay 100% offline. Internet is used only for optional Spotify song search."
+        ).assertExists()
+        composeRule.onNodeWithTag("settings_lazy_column").performScrollToNode(hasTestTag("toggle_music_enabled"))
+        composeRule.waitForIdle()
+
+        ensureCycleMode(false)
+
+        // Desk shows Turntable shortcut by default; Cycle Mode OFF hides Today divider inside Crate
+        composeRule.onNodeWithTag("nav_tab_desk").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("desk_turntable_button").performScrollTo().performClick()
+        composeRule.mainClock.advanceTimeBy(450L)
+        composeRule.waitForIdle()
+        composeRule.waitUntil(timeoutMillis = 5000L) {
+            composeRule.onAllNodesWithTag("turntable_screen").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("crate_browse_mode").assertExists()
+        assert(composeRule.onAllNodesWithTag("crate_divider_today").fetchSemanticsNodes().isEmpty())
+
+        composeRule.onNodeWithTag("turntable_back_button").performClick()
+        composeRule.mainClock.advanceTimeBy(350L)
+        composeRule.waitForIdle()
+
+        // Toggle Cycle Mode ON & log period today -> Card 02 shows Open Turntable shortcut
+        // and Today divider stays hidden unless a playlist is pinned for that season (decluttered crate)
+        ensureCycleMode(true)
+        try {
+            composeRule.waitUntil(timeoutMillis = 5000L) {
+                composeRule.onAllNodesWithTag("settings_open_almanac_button").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag("settings_open_almanac_button").performScrollTo().performClick()
+            composeRule.mainClock.advanceTimeBy(600L)
+            composeRule.waitForIdle()
+            composeRule.waitUntil(timeoutMillis = 5000L) {
+                composeRule.onAllNodesWithTag("almanac_period_started_button").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag("almanac_period_started_button").performScrollTo().performClick()
+            composeRule.mainClock.advanceTimeBy(300L)
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("almanac_close_button").performClick()
+            composeRule.mainClock.advanceTimeBy(400L)
+            composeRule.waitForIdle()
+
+            composeRule.onNodeWithTag("nav_tab_desk").performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("desk_turntable_button").performScrollTo().performClick()
+            composeRule.mainClock.advanceTimeBy(450L)
+            composeRule.waitForIdle()
+            composeRule.waitUntil(timeoutMillis = 5000L) {
+                composeRule.onAllNodesWithTag("crate_browse_mode").fetchSemanticsNodes().isNotEmpty()
+            }
+            assert(composeRule.onAllNodesWithTag("crate_divider_today").fetchSemanticsNodes().isEmpty())
+            composeRule.onNodeWithTag("turntable_back_button").performClick()
+            composeRule.mainClock.advanceTimeBy(350L)
+            composeRule.waitForIdle()
+            composeRule.waitUntil(timeoutMillis = 5000L) {
+                composeRule.onAllNodesWithTag("nav_tab_desk").fetchSemanticsNodes().isNotEmpty()
+            }
+
+            // Card 02 inline Open Turntable shortcut on "Listen to enjoyable music" ticket
+            composeRule.onNodeWithTag("envelope_card_01").performScrollTo().performTouchInput { swipeLeft() }
+            composeRule.mainClock.advanceTimeBy(400L)
+            composeRule.waitForIdle()
+            if (composeRule.onAllNodesWithTag("envelope_card_02").fetchSemanticsNodes().isNotEmpty()) {
+                composeRule.onNodeWithTag("envelope_card_02").performClick()
+                composeRule.mainClock.advanceTimeBy(400L)
+                composeRule.waitForIdle()
+                composeRule.waitUntil(timeoutMillis = 5000L) {
+                    composeRule.onAllNodesWithTag("ex3_back_button").fetchSemanticsNodes().isNotEmpty()
+                }
+                composeRule.onNodeWithTag("ex3_filter_all").performScrollTo().performClick()
+                composeRule.waitForIdle()
+                composeRule.onNodeWithTag("ticket_music").performScrollTo().performClick()
+                composeRule.mainClock.advanceTimeBy(400L)
+                composeRule.waitForIdle()
+                composeRule.waitUntil(timeoutMillis = 5000L) {
+                    composeRule.onAllNodesWithTag("ex3_open_turntable_button").fetchSemanticsNodes().isNotEmpty()
+                }
+                composeRule.onNodeWithTag("ex3_open_turntable_button").performScrollTo().assertExists()
+                composeRule.onNodeWithTag("ex3_back_button").performScrollTo().performClick()
+                composeRule.mainClock.advanceTimeBy(350L)
+                composeRule.waitForIdle()
+                if (composeRule.onAllNodesWithTag("ex3_back_button").fetchSemanticsNodes().isNotEmpty()) {
+                    composeRule.onNodeWithTag("ex3_back_button").performScrollTo().performClick()
+                    composeRule.mainClock.advanceTimeBy(350L)
+                    composeRule.waitForIdle()
+                }
+                composeRule.waitUntil(timeoutMillis = 5000L) {
+                    composeRule.onAllNodesWithTag("nav_tab_settings").fetchSemanticsNodes().isNotEmpty()
+                }
+            }
+        } finally {
+            if (composeRule.onAllNodesWithTag("turntable_back_button").fetchSemanticsNodes().isNotEmpty()) {
+                composeRule.onNodeWithTag("turntable_back_button").performScrollTo().performClick()
+                composeRule.mainClock.advanceTimeBy(350L)
+                composeRule.waitForIdle()
+            }
+            repeat(2) {
+                if (composeRule.onAllNodesWithTag("ex3_back_button").fetchSemanticsNodes().isNotEmpty()) {
+                    composeRule.onNodeWithTag("ex3_back_button").performScrollTo().performClick()
+                    composeRule.mainClock.advanceTimeBy(350L)
+                    composeRule.waitForIdle()
+                }
+            }
+            ensureCycleMode(false)
+        }
+
+        // Toggle Music Room OFF -> hides Desk Turntable card cleanly, then restore ON
+        composeRule.onNodeWithTag("nav_tab_settings").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_lazy_column").performScrollToNode(hasTestTag("toggle_music_enabled"))
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("toggle_music_enabled").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("nav_tab_desk").performClick()
+        composeRule.waitForIdle()
+        assert(composeRule.onAllNodesWithTag("desk_turntable_button").fetchSemanticsNodes().isEmpty())
+
+        composeRule.onNodeWithTag("nav_tab_settings").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_lazy_column").performScrollToNode(hasTestTag("toggle_music_enabled"))
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("toggle_music_enabled").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("nav_tab_desk").performClick()
+        composeRule.waitForIdle()
+        composeRule.waitUntil(timeoutMillis = 5000L) {
+            composeRule.onAllNodesWithTag("desk_turntable_button").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun `spotify custom tab authorize uri, callback matcher, and error mapping are valid`() {
+        val uri = SpotifyController.buildAuthorizeUri(
+            challenge = "abcChallenge123",
+            state = "xyzState456",
+            clientId = "demo_client_id",
+            redirectUri = "paperfold://callback",
+            scopes = arrayOf("user-library-read", "playlist-read-private")
+        )
+        assertEquals("https", uri.scheme)
+        assertEquals("accounts.spotify.com", uri.host)
+        assertEquals("/authorize", uri.path)
+        assertEquals("demo_client_id", uri.getQueryParameter("client_id"))
+        assertEquals("code", uri.getQueryParameter("response_type"))
+        assertEquals("paperfold://callback", uri.getQueryParameter("redirect_uri"))
+        assertEquals("S256", uri.getQueryParameter("code_challenge_method"))
+        assertEquals("abcChallenge123", uri.getQueryParameter("code_challenge"))
+        assertEquals("xyzState456", uri.getQueryParameter("state"))
+        assertEquals("user-library-read playlist-read-private", uri.getQueryParameter("scope"))
+
+        assertTrue(SpotifyController.isSpotifyCallbackUri(Uri.parse("paperfold://callback?code=hello")))
+        assertFalse(SpotifyController.isSpotifyCallbackUri(Uri.parse("https://accounts.spotify.com/authorize")))
+
+        val mapped = SpotifyController.mapAuthError("Authentication_service_unkown_error")
+        assertTrue(mapped.contains("Spotify Dashboard"))
+    }
+
+    @Test
+    fun `physical wooden record crate, sleeve pull-out, sheets, and full turntable mode work end to end`() {
+        enterDesk()
+        composeRule.waitUntil(timeoutMillis = 5000L) {
+            composeRule.onAllNodesWithTag("desk_turntable_button").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("desk_turntable_button").performScrollTo().performClick()
+        composeRule.mainClock.advanceTimeBy(450L)
+        composeRule.waitForIdle()
+        composeRule.waitUntil(timeoutMillis = 5000L) {
+            composeRule.onAllNodesWithTag("crate_browse_mode").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Mode A: 4 clean vertical layers (Top Bar, Physical Wooden Crate, Caption + Spin/Queue, Mini-Deck)
+        composeRule.onNodeWithTag("vinyl_crate_browser").assertExists()
+        composeRule.onNodeWithTag("crate_active_caption").assertExists()
+        composeRule.onNodeWithTag("crate_mini_deck").assertExists()
+
+        // Tap Moods divider -> reveals subtle mood quick stamps; return to Local divider
+        composeRule.onNodeWithTag("crate_divider_moods").performScrollTo().performClick()
+        composeRule.mainClock.advanceTimeBy(350L)
+        composeRule.waitForIdle()
+        composeRule.waitUntil(timeoutMillis = 5000L) {
+            composeRule.onAllNodesWithTag("crate_mood_stamps_row").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithTag("crate_divider_local").performScrollTo().performClick()
+        composeRule.mainClock.advanceTimeBy(350L)
+        composeRule.waitForIdle()
+        composeRule.waitUntil(timeoutMillis = 5000L) {
+            composeRule.onAllNodesWithTag("crate_front_sleeve").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Tap front sleeve once -> lifts out & reveals peeking black vinyl disc
+        composeRule.onNodeWithTag("crate_front_sleeve").performClick()
+        composeRule.mainClock.advanceTimeBy(450L)
+        composeRule.waitForIdle()
+        composeRule.waitUntil(timeoutMillis = 5000L) {
+            composeRule.onAllNodesWithTag("crate_pulled_disc").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Open Search sheet & Library sheet cleanly from top bar icons
+        composeRule.onNodeWithTag("music_open_search_button").performClick()
+        composeRule.mainClock.advanceTimeBy(650L)
+        composeRule.waitForIdle()
+        composeRule.waitUntil(timeoutMillis = 5000L) {
+            composeRule.onAllNodesWithTag("music_search_sheet").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("search_sheet_close_button").performClick()
+        composeRule.mainClock.advanceTimeBy(450L)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("music_open_library_button").performClick()
+        composeRule.mainClock.advanceTimeBy(650L)
+        composeRule.waitForIdle()
+        composeRule.waitUntil(timeoutMillis = 5000L) {
+            composeRule.onAllNodesWithTag("music_library_sheet").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("library_sheet_close_button").performClick()
+        composeRule.mainClock.advanceTimeBy(450L)
+        composeRule.waitForIdle()
+
+        // Tap Mini-Deck -> expands smoothly into Mode B (Full Turntable)
+        composeRule.onNodeWithTag("crate_mini_deck").performClick()
+        composeRule.mainClock.advanceTimeBy(700L)
+        composeRule.waitForIdle()
+        composeRule.waitUntil(timeoutMillis = 5000L) {
+            composeRule.onAllNodesWithTag("full_turntable_mode").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("music_play_pause_button").assertExists()
+
+        // Cozy Ambience is collapsed by default; tapping Ambience pill opens AmbienceBottomSheet
+        assert(composeRule.onAllNodesWithTag("ambience_bottom_sheet").fetchSemanticsNodes().isEmpty())
+        composeRule.onNodeWithTag("ambience_mixer_chip").performScrollTo().performClick()
+        composeRule.mainClock.advanceTimeBy(650L)
+        composeRule.waitForIdle()
+        composeRule.waitUntil(timeoutMillis = 5000L) {
+            composeRule.onAllNodesWithTag("ambience_bottom_sheet").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("ambience_sheet_close_button").performClick()
+        composeRule.mainClock.advanceTimeBy(450L)
+        composeRule.waitForIdle()
+
+        // Queue chip opens Up Next queue sheet
+        composeRule.onNodeWithTag("up_next_queue_chip").performScrollTo().performClick()
+        composeRule.mainClock.advanceTimeBy(650L)
+        composeRule.waitForIdle()
+        composeRule.waitUntil(timeoutMillis = 5000L) {
+            composeRule.onAllNodesWithTag("up_next_queue_sheet").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("queue_sheet_close_button").performClick()
+        composeRule.mainClock.advanceTimeBy(450L)
+        composeRule.waitForIdle()
+
+        // Return smoothly back to Mode A ("The Record Crate")
+        composeRule.onNodeWithTag("turntable_to_crate_button").performClick()
+        composeRule.mainClock.advanceTimeBy(700L)
+        composeRule.waitForIdle()
+        composeRule.waitUntil(timeoutMillis = 5000L) {
+            composeRule.onAllNodesWithTag("crate_browse_mode").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun `recent spun dao trims stored tracks to latest 20 entries`() = kotlinx.coroutines.runBlocking {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(context, com.example.data.PaperfoldDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val dao = db.recentSpunDao()
+            val sample = (1..25).map { idx ->
+                com.example.data.RecentSpunEntity(
+                    uri = "spotify:track:t$idx",
+                    trackId = "t$idx",
+                    title = "Track $idx",
+                    artist = "Artist $idx",
+                    artworkUrl = null,
+                    source = "SPOTIFY",
+                    durationMs = 180_000L,
+                    playedAtMs = idx * 1000L
+                )
+            }
+            dao.upsertAll(sample)
+            dao.trimToLatest(20)
+            val kept = dao.getRecentSnapshot(30)
+            assertEquals(20, kept.size)
+            assertEquals("spotify:track:t25", kept.first().uri)
+            assertEquals("spotify:track:t6", kept.last().uri)
+        } finally {
+            db.close()
         }
     }
 }

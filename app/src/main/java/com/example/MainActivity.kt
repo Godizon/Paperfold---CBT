@@ -1,5 +1,6 @@
 package com.example
 
+import android.content.Intent
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -11,6 +12,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -69,6 +71,8 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.ThemeMode
+import com.example.data.music.AmbientTrack
+import com.example.data.music.SpotifyController
 import com.example.ui.AppDestination
 import com.example.ui.DeskTab
 import com.example.ui.PaperfoldViewModel
@@ -80,8 +84,11 @@ import com.example.ui.craft.paperFiberGrain
 import com.example.ui.craft.stitchedBorder
 import com.example.ui.motion.LocalPaperSoundPlayer
 import com.example.ui.motion.PaperHaptics
+import com.example.ui.motion.PaperMotionSpecs
 import com.example.ui.motion.ProvidePaperSound
 import com.example.ui.motion.ProvideReducedMotion
+import com.example.ui.music.NowPlayingTicketSlip
+import com.example.ui.music.TurntableScreen
 import com.example.ui.screens.DeskScreen
 import com.example.ui.screens.Exercise1GatefoldScreen
 import com.example.ui.screens.Exercise2AccordionScreen
@@ -100,15 +107,35 @@ import com.example.ui.theme.paperDeskBackdrop
 import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
+    private var appViewModel: PaperfoldViewModel? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val vm = androidx.lifecycle.ViewModelProvider(this)[PaperfoldViewModel::class.java]
+        appViewModel = vm
         if (savedInstanceState == null && intent?.getBooleanExtra(EXTRA_SKIP_STARTUP_SPLASH, false) == true) {
             vm.bypassStartupForReminder()
         }
+        consumeSpotifyCallbackIntent(intent, vm)
         enableEdgeToEdge()
         setContent {
             PaperfoldAppRoot(vm = vm)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val vm = appViewModel ?: androidx.lifecycle.ViewModelProvider(this)[PaperfoldViewModel::class.java]
+        consumeSpotifyCallbackIntent(intent, vm)
+    }
+
+    private fun consumeSpotifyCallbackIntent(intent: Intent?, vm: PaperfoldViewModel) {
+        val data = intent?.data ?: return
+        if (SpotifyController.isSpotifyCallbackUri(data)) {
+            vm.bypassStartupForReminder()
+            vm.handleSpotifyRedirectUri(data)
+            intent.data = null
         }
     }
 
@@ -192,6 +219,18 @@ fun PaperfoldAppRoot(
                 val dailyComfortLogs by vm.dailyComfortLogs.collectAsStateWithLifecycle()
                 val showAlmanacSheet by vm.showAlmanacSheet.collectAsStateWithLifecycle()
                 val pendingRestTicket by vm.pendingRestTicket.collectAsStateWithLifecycle()
+                val playerState by vm.musicEngine.state.collectAsStateWithLifecycle()
+                val miniPlayerDismissed by vm.musicEngine.miniPlayerDismissed.collectAsStateWithLifecycle()
+
+                val showFloatingMiniPlayer = settings.musicEnabled &&
+                    !miniPlayerDismissed &&
+                    (destination == AppDestination.Home ||
+                        destination == AppDestination.Exercise4PopupSos ||
+                        destination == AppDestination.Exercise3PocketDeck ||
+                        destination == AppDestination.CrumpleAndToss) &&
+                    (playerState.isPlaying ||
+                        playerState.title.isNotBlank() ||
+                        playerState.ambientTrack != AmbientTrack.NONE)
 
                 val tilt by rememberDeviceTilt(enabled = !settings.gentleMotion)
                 val colors = PaperStudio.colors
@@ -213,12 +252,35 @@ fun PaperfoldAppRoot(
                         containerColor = Color.Transparent,
                         contentWindowInsets = WindowInsets.safeDrawing,
                         bottomBar = {
-                            if (destination == AppDestination.Home) {
-                                FolderIndexTabBar(
-                                    selectedTab = selectedTab,
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                val slipOuterModifier = if (showFloatingMiniPlayer) {
+                                    if (destination == AppDestination.Home) {
+                                        Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                                    } else {
+                                        Modifier
+                                            .windowInsetsPadding(WindowInsets.navigationBars)
+                                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                                    }
+                                } else {
+                                    Modifier
+                                }
+                                NowPlayingTicketSlip(
+                                    visible = showFloatingMiniPlayer,
+                                    playerState = playerState,
                                     hapticsEnabled = settings.hapticsEnabled,
-                                    onSelectTab = vm::selectTab
+                                    onOpenTurntable = { vm.openTurntable() },
+                                    onTogglePlayPause = { vm.musicEngine.togglePlayPause() },
+                                    onSkipNext = { vm.musicEngine.skipNext() },
+                                    onDismiss = { vm.musicEngine.dismissMiniPlayer() },
+                                    modifier = slipOuterModifier
                                 )
+                                if (destination == AppDestination.Home) {
+                                    FolderIndexTabBar(
+                                        selectedTab = selectedTab,
+                                        hapticsEnabled = settings.hapticsEnabled,
+                                        onSelectTab = vm::selectTab
+                                    )
+                                }
                             }
                         }
                     ) { innerPadding ->
@@ -229,7 +291,19 @@ fun PaperfoldAppRoot(
                         ) {
                             AnimatedContent(
                                 targetState = destination,
-                                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                                transitionSpec = {
+                                    if (targetState == AppDestination.Turntable && !settings.gentleMotion) {
+                                        (slideInVertically(
+                                            tween(380, easing = PaperMotionSpecs.EnvelopeSlideEase)
+                                        ) { it / 2 } + fadeIn(tween(240))) togetherWith fadeOut(tween(180))
+                                    } else if (initialState == AppDestination.Turntable && !settings.gentleMotion) {
+                                        fadeIn(tween(220)) togetherWith (slideOutVertically(
+                                            tween(300, easing = PaperMotionSpecs.EnvelopeSlideEase)
+                                        ) { it / 2 } + fadeOut(tween(200)))
+                                    } else {
+                                        fadeIn() togetherWith fadeOut()
+                                    }
+                                },
                                 label = "main_dest"
                             ) { dest ->
                                 when (dest) {
@@ -253,7 +327,8 @@ fun PaperfoldAppRoot(
                                                     onOpenSecretNotes = { vm.openDestination(AppDestination.SecretPocketNotes) },
                                                     onOpenGuide = vm::replayGuidedTour,
                                                     cycleState = cycleState,
-                                                    onOpenAlmanac = vm::openAlmanac
+                                                    onOpenAlmanac = vm::openAlmanac,
+                                                    onOpenTurntable = { vm.openTurntable() }
                                                 )
                                                 DeskTab.MEMORY_BOX -> MemoryBoxScreen(
                                                     checks = checks,
@@ -299,7 +374,10 @@ fun PaperfoldAppRoot(
                                                     onImportBackupJson = vm::importBackupJson,
                                                     onToast = vm::showToast,
                                                     onReplayStartupCard = vm::replayStartupCard,
-                                                    onReplayGuidedTour = vm::replayGuidedTour
+                                                    onReplayGuidedTour = vm::replayGuidedTour,
+                                                    onSetMusicEnabled = vm::setMusicEnabled,
+                                                    onSetAutoPlayAmbienceWithBreather = vm::setAutoPlayAmbienceWithBreather,
+                                                    musicEngine = vm.musicEngine
                                                 )
                                             }
                                         }
@@ -337,7 +415,14 @@ fun PaperfoldAppRoot(
                                         onSaveActiveTimer = vm::saveActiveTimer,
                                         onClearActiveTimer = vm::clearActiveTimer,
                                         preselectRestTicket = pendingRestTicket,
-                                        onConsumePreselectRestTicket = vm::consumePendingRestTicket
+                                        onConsumePreselectRestTicket = vm::consumePendingRestTicket,
+                                        musicEnabled = settings.musicEnabled,
+                                        seasonalPinnedPlaylist = if (cycleState.isEnabled) {
+                                            settings.seasonalPlaylistsMap[cycleState.season.name]
+                                        } else {
+                                            null
+                                        },
+                                        onOpenTurntable = { uri -> vm.openTurntable(uri) }
                                     )
 
                                     AppDestination.Exercise4PopupSos -> Exercise4PopupSosScreen(
@@ -347,7 +432,9 @@ fun PaperfoldAppRoot(
                                         onBack = vm::goBackHome,
                                         onToast = vm::showToast,
                                         onComplete = { session, next -> vm.saveRegulationSession(session, next) },
-                                        onOpenCrumpleToss = { vm.openDestination(AppDestination.CrumpleAndToss) }
+                                        onOpenCrumpleToss = { vm.openDestination(AppDestination.CrumpleAndToss) },
+                                        onBeginBreatherAmbience = { vm.musicEngine.beginBreatherAmbience() },
+                                        onEndBreatherAmbience = { vm.musicEngine.endBreatherAmbience() }
                                     )
 
                                     AppDestination.CrumpleAndToss -> CrumpleTossCardScreen(
@@ -363,6 +450,17 @@ fun PaperfoldAppRoot(
                                         onUnlockNote = vm::unlockSecretNote,
                                         onBack = vm::goBackHome,
                                         onReplayStartupCard = vm::replayStartupCard
+                                    )
+
+                                    AppDestination.Turntable -> TurntableScreen(
+                                        musicEngine = vm.musicEngine,
+                                        settings = settings,
+                                        cycleState = cycleState,
+                                        onBack = vm::goBackHome,
+                                        onPinPlaylistToSeason = vm::setSeasonalPlaylist,
+                                        onRecordSearch = vm::recordMusicSearch,
+                                        onClearSearches = vm::clearMusicSearches,
+                                        onToast = vm::showToast
                                     )
                                 }
                             }
