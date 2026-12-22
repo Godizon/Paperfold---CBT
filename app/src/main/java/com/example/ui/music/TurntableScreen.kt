@@ -864,28 +864,28 @@ fun TurntableScreen(
                                 .padding(start = 7.dp, end = 2.dp, top = 8.dp, bottom = 5.dp)
                                 .height(if (lyricsExpanded) 280.dp else 218.dp)
                                 .graphicsLayer { rotationZ = 1.1f }
-                                .clip(RoundedCornerShape(7.dp))
+                                .clip(TornPaperShape(roughness = 4.5f))
                                 .background(colors.dustyRose.copy(alpha = 0.52f))
                         )
                         Box(
                             Modifier
                                 .fillMaxWidth()
                                 .padding(start = 3.dp, end = 7.dp, top = 4.dp, bottom = 8.dp)
-                                .height(if (lyricsExpanded) 260.dp else 188.dp)
+                                .height(if (lyricsExpanded) 280.dp else 218.dp)
                                 .graphicsLayer { rotationZ = -0.7f }
                                 .clip(TornPaperShape(roughness = 5.5f))
                                 .background(colors.cardstockSecondary)
-                                .border(1.dp, colors.hairline, RoundedCornerShape(7.dp))
+                                .border(1.dp, colors.hairline, TornPaperShape(roughness = 4.5f))
                         )
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 10.dp, vertical = 2.dp)
-                                .height(if (lyricsExpanded) 260.dp else 188.dp)
+                                .height(if (lyricsExpanded) 280.dp else 218.dp)
                                 .clip(TornPaperShape(roughness = 6.5f))
                                 .background(colors.cardstockPrimary)
                                 .paperFiberGrain(seed = 241)
-                                .border(1.dp, colors.hairline, RoundedCornerShape(7.dp))
+                                .border(1.dp, colors.hairline, TornPaperShape(roughness = 4.5f))
                                 .padding(horizontal = 18.dp, vertical = 13.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(3.dp)
