@@ -180,7 +180,7 @@ fun VintageVinylTurntable(
                 .fillMaxSize()
                 .padding(10.dp)
         ) {
-            val discSize = minOf(maxWidth, maxHeight) * 0.96f
+            val discSize = minOf(maxWidth, maxHeight) * 1.06f
             val labelSize = discSize * 0.37f
 
             // The reference uses one continuous cream platter; the outer console owns its frame.
@@ -356,7 +356,8 @@ fun VintageVinylTurntable(
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = 12.dp, end = 12.dp)
+                    .padding(top = 12.dp, end = 0.dp)
+                    .offset(x = 18.dp)
                     .size(width = 104.dp, height = discSize * 0.82f)
             ) {
                 Canvas(
@@ -366,7 +367,7 @@ fun VintageVinylTurntable(
                         // arm. A parent-sized click target stays behind when the arm swings
                         // outward in its lifted/paused position.
                         .graphicsLayer {
-                            transformOrigin = TransformOrigin(pivotFractionX = 0.78f, pivotFractionY = 0.14f)
+                            transformOrigin = TransformOrigin(pivotFractionX = 0.94f, pivotFractionY = 0.14f)
                             rotationZ = tonearmRotation
                         }
                         .clickable(
@@ -380,8 +381,8 @@ fun VintageVinylTurntable(
                         .semantics { contentDescription = "Turntable tonearm" }
                         .testTag("vinyl_tonearm")
                 ) {
-                    val pivot = Offset(size.width * 0.78f, size.height * 0.14f)
-                    val elbow = Offset(size.width * 0.50f, size.height * 0.72f)
+                    val pivot = Offset(size.width * 0.94f, size.height * 0.14f)
+                    val elbow = Offset(size.width * 0.57f, size.height * 0.72f)
                     // The wider arm canvas lets the cartridge reach inward over the record.
                     // Keep the gimbal at the same screen position while moving the stylus
                     // approximately 28dp toward the platter from its previous off-disc position.
