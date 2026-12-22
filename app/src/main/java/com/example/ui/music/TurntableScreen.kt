@@ -24,7 +24,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -88,7 +87,6 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -786,7 +784,7 @@ fun TurntableScreen(
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxSize()
-                                        .padding(top = 35.dp, bottom = 22.dp)
+                                        .padding(top = 12.dp, bottom = 14.dp)
                                         .clip(RoundedCornerShape(6.dp))
                                         .background(colors.cardstockSecondary)
                                         .border(1.dp, colors.hairline, RoundedCornerShape(6.dp))
@@ -1544,7 +1542,7 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 private data class TornPaperShape(val roughness: Float = 5f) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: androidx.compose.ui.unit.Density): Outline {
         val path = Path()
-        val step = (size.width / 34f).coerceAtLeast(5f)
+        val step = (size.width / 120f).coerceAtLeast(3f)
         path.moveTo(0f, roughness)
         var x = 0f
         var y = 0f
@@ -1573,7 +1571,6 @@ private data class TornPaperShape(val roughness: Float = 5f) : Shape {
 
 @Composable
 private fun PressedFlowerSprig(modifier: Modifier = Modifier) {
-    val colors = PaperStudio.colors
     Canvas(modifier = modifier) {
         val stem = Color(0xFF8B805C)
         val center = Offset(size.width * 0.48f, size.height * 0.43f)
