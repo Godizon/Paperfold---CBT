@@ -254,6 +254,7 @@ fun CycleAlmanacContent(
     val colors = PaperStudio.colors
     val typo = PaperStudio.typography
     val view = LocalView.current
+    val sound = LocalPaperSoundPlayer.current
     val reducedMotion = LocalReducedMotion.current
 
     val todayEpochDay = remember { CycleDateUtils.todayEpochDay() }

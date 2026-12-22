@@ -435,10 +435,7 @@ fun VinylCrateBrowser(
                                     totalY += delta.y
                                     tracker.addPosition(change.uptimeMillis, change.position)
                                     val nextY = (dragOffsetY.value + delta.y).coerceIn(-flipThresholdPx * 1.4f, flipThresholdPx * 1.4f)
-                                    // Apply each pointer delta synchronously in the gesture coroutine.
-                                    // Launching one coroutine per move queues stale offsets and makes
-                                    // the rear stack appear to react before the front sleeve.
-                                    dragOffsetY.snapTo(nextY)
+                                    scope.launch { dragOffsetY.snapTo(nextY) }
                                     change.consume()
                                 }
                             } while (event.changes.any { it.pressed })

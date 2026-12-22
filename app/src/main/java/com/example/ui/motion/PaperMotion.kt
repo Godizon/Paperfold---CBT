@@ -331,6 +331,56 @@ object PaperHaptics {
         runCatching { view.performHapticFeedback(code) }
     }
 
+    /** A tiny, crisp paper-contact tick for selecting tabs, cards and list rows. */
+    fun paperSelect(view: View, enabled: Boolean = true) {
+        if (!enabled) return
+        val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            HapticFeedbackConstants.TEXT_HANDLE_MOVE
+        } else HapticFeedbackConstants.CLOCK_TICK
+        runCatching { view.performHapticFeedback(code) }
+    }
+
+    /** Soft compression used when a paper panel begins to open or a drawer slides out. */
+    fun paperLift(view: View, enabled: Boolean = true) {
+        if (!enabled) return
+        val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            HapticFeedbackConstants.GESTURE_START
+        } else {
+            HapticFeedbackConstants.VIRTUAL_KEY
+        }
+        runCatching { view.performHapticFeedback(code) }
+    }
+
+    /** A slightly firmer landing when a fold, record or drawer settles into place. */
+    fun paperSettle(view: View, enabled: Boolean = true) {
+        if (!enabled) return
+        val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            HapticFeedbackConstants.GESTURE_END
+        } else {
+            HapticFeedbackConstants.CLOCK_TICK
+        }
+        runCatching { view.performHapticFeedback(code) }
+    }
+
+    fun confirmSeal(view: View, enabled: Boolean = true) {
+        if (!enabled) return
+        val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            HapticFeedbackConstants.CONFIRM
+        } else {
+            HapticFeedbackConstants.LONG_PRESS
+        }
+        runCatching { view.performHapticFeedback(code) }
+    }
+
+    fun paperFold(view: View, enabled: Boolean = true) = paperLift(view, enabled)
+
+    fun paperSeal(view: View, enabled: Boolean = true) = confirmSeal(view, enabled)
+
+    fun breathCue(context: Context, isInhale: Boolean, enabled: Boolean = true) {
+        if (!enabled) return
+        if (isInhale) breathInhale(context, enabled) else breathExhale(context, enabled)
+    }
+
     /** Three crisp, delicate crumpled-paper micro-ticks spaced ~55ms apart. */
     fun crumpleBurst(context: Context, enabled: Boolean = true) {
         vibratePulse(

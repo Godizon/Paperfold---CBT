@@ -73,7 +73,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -768,7 +771,7 @@ private fun PaperfoldButterflySurprise(
         progress.snapTo(0f)
         progress.animateTo(
             1f,
-            animationSpec = tween(Random.nextInt(1050, 1750), easing = FastOutSlowInEasing)
+            animationSpec = tween<Float>(Random.nextInt(1050, 1750), easing = FastOutSlowInEasing)
         )
         resting = true
         sound.playWaxCrack(volume = 0.28f)
@@ -779,7 +782,7 @@ private fun PaperfoldButterflySurprise(
         sound.playPaperFold(volume = 0.34f)
         progress.animateTo(
             2f,
-            animationSpec = tween(Random.nextInt(950, 1550), easing = LinearOutSlowInEasing)
+            animationSpec = tween<Float>(Random.nextInt(950, 1550), easing = LinearOutSlowInEasing)
         )
         cycleSeed++
     }
@@ -830,7 +833,7 @@ private fun PaperfoldButterflySurprise(
                             resting = false
                             cycleSeed++
                             scope.launch {
-                                progress.animateTo(2f, animationSpec = tween(720, easing = LinearOutSlowInEasing))
+                                progress.animateTo(2f, animationSpec = tween<Float>(720, easing = LinearOutSlowInEasing))
                             }
                         }
                     },
