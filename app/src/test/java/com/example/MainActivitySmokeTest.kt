@@ -719,7 +719,7 @@ class MainActivitySmokeTest {
         composeRule.waitForIdle()
 
         // Return smoothly back to Mode A ("The Record Crate")
-        composeRule.onNodeWithTag("turntable_to_crate_button").performClick()
+        composeRule.onNodeWithTag("turntable_to_crate_button").performScrollTo().performClick()
         composeRule.mainClock.advanceTimeBy(700L)
         composeRule.waitForIdle()
         composeRule.waitUntil(timeoutMillis = 5000L) {
