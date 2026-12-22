@@ -811,7 +811,7 @@ fun TurntableScreen(
                                     modifier = Modifier
                                         .weight(0.32f)
                                         .fillMaxSize()
-                                        .padding(top = 3.dp, bottom = 3.dp)
+                                        .padding(start = 1.dp, end = 14.dp, top = 3.dp, bottom = 3.dp)
                                         .clip(RoundedCornerShape(6.dp))
                                         .background(if (colors.isDark) Color(0xFF352E2A) else Color(0xFFFAF6F0))
                                         .paperElevationShadow(3.dp, shape = RoundedCornerShape(6.dp))
@@ -1680,7 +1680,7 @@ private fun PressedFlowerSprig(modifier: Modifier = Modifier) {
             drawRoundRect(
                 color = Color(0xFFE5CFC9).copy(alpha = 0.65f),
                 topLeft = Offset(size.width * 0.25f, size.height * 0.79f),
-                size = Size(size.width * 0.50f, size.height * 0.075f),
+                size = Size(size.width * 0.50f, size.height * 0.087f),
                 cornerRadius = CornerRadius(1.5.dp.toPx())
             )
         }
