@@ -402,7 +402,7 @@ fun VinylCrateBrowser(
             val availW = maxWidth
             val availH = maxHeight
             // Leave headroom above crate for stacked back sleeves + pull-out travel (~42% of sleeve)
-            val sleeveSize = minOf(availW * 0.72f, availH * 0.56f).coerceIn(136.dp, 248.dp)
+            val sleeveSize = minOf(availW * 0.76f, availH * 0.60f).coerceIn(128.dp, 258.dp)
             val sleeveSizePx = with(density) { sleeveSize.toPx() }
             val flipThresholdPx = (sleeveSizePx * 0.28f).coerceAtLeast(60f)
 
@@ -415,6 +415,7 @@ fun VinylCrateBrowser(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .padding(bottom = (availH * 0.08f).coerceAtMost(42.dp))
                     .pointerInput(sleeves.size, frontIndex, isPulledOut, flipThresholdPx, reducedMotion) {
                         if (sleeves.isEmpty()) return@pointerInput
                         awaitEachGesture {
@@ -716,7 +717,7 @@ private fun CrateIndexSheet(
     val typo = PaperStudio.typography
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = colors.cardstockPrimary, contentColor = colors.inkPrimary) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
-            Text(title, style = typo.displaySerif.copy(fontSize = 25.sp), color = colors.inkPrimary)
+            Text(title, style = typo.bodyWarm.copy(fontSize = 25.sp), color = colors.inkPrimary)
             Text("${items.size} records · crate index", style = typo.stampMono.copy(fontSize = 10.sp), color = colors.inkSecondary)
             Spacer(Modifier.height(12.dp))
             LazyColumn(verticalArrangement = Arrangement.spacedBy(3.dp)) {
