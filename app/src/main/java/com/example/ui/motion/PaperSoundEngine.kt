@@ -39,13 +39,27 @@ class PaperSoundPlayer internal constructor(
         runCatching { pool.play(sampleId, v, v, 1, 0, rate) }
     }
 
-    fun playPaperFold(volume: Float = 0.72f) = play(paperFoldId, volume)
-    fun playWaxCrack(volume: Float = 0.65f) = play(waxCrackId, volume)
-    fun playPaperTear(volume: Float = 0.68f) = play(paperTearId, volume)
-    fun playBrassClasp(volume: Float = 0.60f) = play(brassClaspId, volume)
-    fun playSoftTick(volume: Float = 0.42f) = play(softTickId, volume)
-    fun playBreathIn(volume: Float = 0.46f) = play(breathInId, volume)
-    fun playBreathOut(volume: Float = 0.44f) = play(breathOutId, volume)
+    // Core foley palette. Keep these short and deliberately quiet so they feel like
+    // paper, wood and brass in the room rather than conventional game UI sounds.
+    fun playPaperFold(volume: Float = 0.62f) = play(paperFoldId, volume, 0.96f)
+    fun playWaxCrack(volume: Float = 0.52f) = play(waxCrackId, volume, 0.92f)
+    fun playPaperTear(volume: Float = 0.48f) = play(paperTearId, volume, 0.94f)
+    fun playBrassClasp(volume: Float = 0.48f) = play(brassClaspId, volume, 0.90f)
+    fun playSoftTick(volume: Float = 0.30f) = play(softTickId, volume, 0.96f)
+    fun playBreathIn(volume: Float = 0.40f) = play(breathInId, volume, 0.92f)
+    fun playBreathOut(volume: Float = 0.38f) = play(breathOutId, volume, 0.90f)
+
+    // Semantic cues let screens choose a tactile material without duplicating audio logic.
+    fun playPageTurn() = playPaperFold(volume = 0.44f)
+    fun playPaperSlide() = playPaperTear(volume = 0.34f)
+    fun playDrawerOpen() = playPaperFold(volume = 0.54f, rate = 0.88f)
+    fun playDrawerClose() = playPaperFold(volume = 0.40f, rate = 0.82f)
+    fun playRecordSeat() = playWaxCrack(volume = 0.40f)
+    fun playRecordLift() = playPaperSlide()
+    fun playRecordDrop() = playBrassClasp(volume = 0.38f)
+    fun playSelection() = playSoftTick(volume = 0.24f)
+    fun playConfirm() = playBrassClasp(volume = 0.46f)
+    fun playGentleButton() = playSoftTick(volume = 0.28f)
 
     internal fun release() {
         if (released.compareAndSet(false, true)) {
@@ -63,7 +77,7 @@ class PaperSoundPlayer internal constructor(
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                     .build()
                 val pool = SoundPool.Builder()
-                    .setMaxStreams(4)
+                    .setMaxStreams(6)
                     .setAudioAttributes(attrs)
                     .build()
                 val loaded = ConcurrentHashMap.newKeySet<Int>()
