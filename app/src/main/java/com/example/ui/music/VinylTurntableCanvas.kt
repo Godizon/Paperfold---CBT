@@ -58,6 +58,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -180,7 +181,7 @@ fun VintageVinylTurntable(
                 .fillMaxSize()
                 .padding(10.dp)
         ) {
-            val discSize = minOf(maxWidth, maxHeight) * 1.06f
+            val discSize = minOf(maxWidth, maxHeight) * 0.98f
             val labelSize = discSize * 0.37f
 
             // The reference uses one continuous cream platter; the outer console owns its frame.
@@ -210,7 +211,7 @@ fun VintageVinylTurntable(
                 modifier = Modifier
                     .size(discSize)
                     .align(Alignment.CenterStart)
-                    .offset(x = 8.dp)
+                    .offset(x = 1.dp)
                     .clip(CircleShape)
                     .clickable(
                         onClickLabel = if (isPlaying) "Pause record" else "Play record"
@@ -356,8 +357,9 @@ fun VintageVinylTurntable(
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
+                    .zIndex(2f)
                     .padding(top = 12.dp, end = 0.dp)
-                    .offset(x = 18.dp)
+                    .offset(x = 0.dp)
                     .size(width = 104.dp, height = discSize * 0.82f)
             ) {
                 Canvas(
