@@ -1579,34 +1579,35 @@ private data class TornPaperShape(val roughness: Float = 7f) : Shape {
         density: androidx.compose.ui.unit.Density
     ): Outline {
         val path = Path()
-        val step = 5.2f
+        val step = 10.5f
+        val amplitude = roughness.coerceIn(0.8f, 2.5f)
         fun irregular(index: Int, amplitude: Float, phase: Float): Float {
-            val wave = kotlin.math.sin(index * 1.71f + phase) * 0.58f +
-                kotlin.math.sin(index * 0.63f + phase * 1.7f) * 0.28f +
-                kotlin.math.sin(index * 2.83f + phase * 0.4f) * 0.14f
+            val wave = kotlin.math.sin(index * 0.71f + phase) * 0.52f +
+                kotlin.math.sin(index * 0.29f + phase * 1.7f) * 0.31f +
+                kotlin.math.sin(index * 1.13f + phase * 0.4f) * 0.17f
             return (wave * amplitude).coerceIn(-amplitude, amplitude)
         }
         var i = 0
-        path.moveTo(0f, roughness + irregular(i++, roughness * 0.45f, 0f))
+        path.moveTo(0f, amplitude + irregular(i++, amplitude, 0f))
         var x = 0f
         while (x < size.width) {
             x = (x + step).coerceAtMost(size.width)
-            path.lineTo(x, irregular(i++, roughness, 0.4f))
+            path.lineTo(x, amplitude + irregular(i++, amplitude, 0.4f))
         }
         var y = 0f
         while (y < size.height) {
             y = (y + step).coerceAtMost(size.height)
-            path.lineTo(size.width + irregular(i++, roughness, 1.7f), y)
+            path.lineTo(size.width - amplitude + irregular(i++, amplitude, 1.7f), y)
         }
         x = size.width
         while (x > 0f) {
             x = (x - step).coerceAtLeast(0f)
-            path.lineTo(x, size.height + irregular(i++, roughness, 2.6f))
+            path.lineTo(x, size.height - amplitude + irregular(i++, amplitude, 2.6f))
         }
         y = size.height
         while (y > 0f) {
             y = (y - step).coerceAtLeast(0f)
-            path.lineTo(irregular(i++, roughness, 3.4f), y)
+            path.lineTo(amplitude + irregular(i++, amplitude, 3.4f), y)
         }
         path.close()
         return Outline.Generic(path)
@@ -1616,23 +1617,62 @@ private data class TornPaperShape(val roughness: Float = 7f) : Shape {
 
 @Composable
 private fun PressedFlowerSprig(modifier: Modifier = Modifier) {
-    val flower = remember { TurntableArtwork.pressedFlower.asImageBitmap() }
-    Image(
-        bitmap = flower,
-        contentDescription = "Pressed cream wildflower",
-        contentScale = ContentScale.Fit,
-        modifier = modifier
-    )
+    Canvas(modifier = modifier) {
+        val stem = Color(0xFF8D896A)
+        val center = Offset(size.width * 0.49f, size.height * 0.28f)
+        val stemPath = Path().apply {
+            moveTo(size.width * 0.48f, size.height * 0.98f)
+            cubicTo(size.width * 0.46f, size.height * 0.76f, size.width * 0.55f, size.height * 0.55f, center.x, center.y + size.height * 0.04f)
+        }
+        drawPath(stemPath, stem, style = Stroke(width = 1.35.dp.toPx(), cap = StrokeCap.Round))
+        val leftLeaf = Path().apply {
+            moveTo(size.width * 0.48f, size.height * 0.73f)
+            quadraticTo(size.width * 0.10f, size.height * 0.60f, size.width * 0.19f, size.height * 0.78f)
+            quadraticTo(size.width * 0.34f, size.height * 0.80f, size.width * 0.48f, size.height * 0.73f)
+        }
+        val rightLeaf = Path().apply {
+            moveTo(size.width * 0.49f, size.height * 0.56f)
+            quadraticTo(size.width * 0.85f, size.height * 0.43f, size.width * 0.82f, size.height * 0.61f)
+            quadraticTo(size.width * 0.64f, size.height * 0.65f, size.width * 0.49f, size.height * 0.56f)
+        }
+        drawPath(leftLeaf, Color(0xFF9A9B7B))
+        drawPath(rightLeaf, Color(0xFF9A9B7B))
+        drawPath(leftLeaf, stem.copy(alpha = 0.7f), style = Stroke(width = 0.6.dp.toPx()))
+        drawPath(rightLeaf, stem.copy(alpha = 0.7f), style = Stroke(width = 0.6.dp.toPx()))
+        // translucent blush washi, behind the petals and transparent around it
+        rotate(-24f, Offset(size.width * 0.5f, size.height * 0.35f)) {
+            drawRoundRect(
+                Color(0xFFE5CFC9).copy(alpha = 0.65f),
+                topLeft = Offset(size.width * 0.34f, size.height * 0.32f),
+                size = Size(size.width * 0.32f, size.height * 0.07f),
+                cornerRadius = CornerRadius(2.dp.toPx())
+            )
+        }
+        for (i in 0 until 8) {
+            rotate(i * 45f, center) {
+                drawOval(
+                    brush = Brush.radialGradient(listOf(Color(0xFFFFF8EC), Color(0xFFF5E9D5), Color(0xFFE9C6AE))),
+                    topLeft = Offset(center.x - size.width * 0.075f, center.y - size.height * 0.19f),
+                    size = Size(size.width * 0.15f, size.height * 0.19f)
+                )
+            }
+        }
+        drawCircle(Color(0xFFD3A85F), size.width * 0.038f, center)
+    }
 }
 
-
 @Composable
-private fun SleeveLandscape(modifier: Modifier = Modifier) {
-    val postcard = remember { TurntableArtwork.duskPostcard.asImageBitmap() }
-    Image(
-        bitmap = postcard,
-        contentDescription = "Moonlit wildflowers on a dusky evening",
-        contentScale = ContentScale.Crop,
-        modifier = modifier
-    )
+private fun WatercolorLyricStroke(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val path = Path().apply {
+            moveTo(size.width * 0.02f, size.height * 0.56f)
+            cubicTo(size.width * 0.18f, size.height * 0.10f, size.width * 0.32f, size.height * 0.34f, size.width * 0.50f, size.height * 0.28f)
+            cubicTo(size.width * 0.70f, size.height * 0.16f, size.width * 0.86f, size.height * 0.46f, size.width * 0.98f, size.height * 0.40f)
+            cubicTo(size.width * 0.88f, size.height * 0.88f, size.width * 0.72f, size.height * 0.70f, size.width * 0.50f, size.height * 0.78f)
+            cubicTo(size.width * 0.30f, size.height * 0.88f, size.width * 0.14f, size.height * 0.62f, size.width * 0.02f, size.height * 0.56f)
+            close()
+        }
+        drawPath(path, Color(0xFFEDD5D4).copy(alpha = 0.84f))
+        drawPath(path, Color(0xFFF4E4E0).copy(alpha = 0.40f), style = Stroke(width = 1.dp.toPx()))
+    }
 }
