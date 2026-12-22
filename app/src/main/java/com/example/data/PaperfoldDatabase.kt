@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import com.example.data.music.CachedLyricsDao
+import com.example.data.music.CachedLyricsEntity
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
@@ -17,9 +19,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         KeepsakeNoteEntity::class,
         CycleLogEntity::class,
         DailyComfortLogEntity::class,
-        RecentSpunEntity::class
+        RecentSpunEntity::class,
+        CachedLyricsEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class PaperfoldDatabase : RoomDatabase() {
@@ -32,6 +35,7 @@ abstract class PaperfoldDatabase : RoomDatabase() {
     abstract fun cycleLogDao(): CycleLogDao
     abstract fun dailyComfortLogDao(): DailyComfortLogDao
     abstract fun recentSpunDao(): RecentSpunDao
+    abstract fun cachedLyricsDao(): CachedLyricsDao
 
     companion object {
         @Volatile
@@ -97,6 +101,12 @@ abstract class PaperfoldDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `cached_lyrics` (`trackKey` TEXT NOT NULL, `syncedLrc` TEXT, `plainLyrics` TEXT, `isInstrumental` INTEGER NOT NULL, `fetchedAt` INTEGER NOT NULL, PRIMARY KEY(`trackKey`))")
+            }
+        }
+
         fun getInstance(context: Context): PaperfoldDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -104,7 +114,7 @@ abstract class PaperfoldDatabase : RoomDatabase() {
                     PaperfoldDatabase::class.java,
                     "paperfold_keepsake.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .build()
                 INSTANCE = instance
                 instance
