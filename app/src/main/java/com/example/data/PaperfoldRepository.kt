@@ -324,15 +324,22 @@ class PaperfoldRepository(private val db: PaperfoldDatabase) {
         playedAtMs: Long = System.currentTimeMillis()
     ) {
         if (uri.isBlank() || title.isBlank()) return
+        // Playback-state callbacks often have no HTTP artwork URL. Never let that
+        // sparse callback erase cover art already learned from Spotify's Web API
+        // or from the catalogue item the user selected.
+        val existing = db.recentSpunDao().getRecentSnapshot(limit = 20)
+            .firstOrNull { it.uri == uri }
+        val resolvedArtwork = artworkUrl?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+            ?: existing?.artworkUrl
         db.recentSpunDao().upsert(
             RecentSpunEntity(
                 uri = uri,
                 trackId = trackId.ifBlank { uri.substringAfterLast(':') },
                 title = title.trim(),
                 artist = artist.trim(),
-                artworkUrl = artworkUrl,
+                artworkUrl = resolvedArtwork,
                 source = source,
-                durationMs = durationMs.coerceAtLeast(0L),
+                durationMs = durationMs.takeIf { it > 0L } ?: (existing?.durationMs ?: 0L),
                 playedAtMs = playedAtMs
             )
         )
