@@ -159,7 +159,7 @@ class MusicEngine(
             var lyricsTrackKey = ""
             state.collect { player ->
                 val uri = player.trackUri
-                val key = if (uri.isBlank()) "" else "${player.source.name}:$uri"
+                val key = if (uri.isBlank()) "" else "${player.source.name}:$uri|${player.title}|${player.artist}"
                 if (key != lyricsTrackKey) {
                     lyricsTrackKey = key
                     if (key.isBlank()) {
@@ -167,7 +167,7 @@ class MusicEngine(
                     } else {
                         _lyrics.value = LyricsResult(LyricsStatus.LOADING)
                         val result = lyricsRepository.getLyrics(
-                            trackKey = key,
+                            trackKey = "${player.source.name}:$uri",
                             artist = player.artist,
                             title = player.title,
                             album = player.albumName,
