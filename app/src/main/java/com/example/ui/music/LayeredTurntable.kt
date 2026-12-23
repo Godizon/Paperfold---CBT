@@ -95,7 +95,7 @@ internal fun LayeredTurntable(
             modifier = Modifier
                 .offset(
                     x = plinthWidth * PLATTER_CENTER_X - discDiameter / 2f,
-                    y = plinthHeight * PLATTER_CENTER_Y - discDiameter / 2f
+                    y = (maxHeight - plinthHeight) + plinthHeight * PLATTER_CENTER_Y - discDiameter / 2f
                 )
                 .size(discDiameter)
                 .align(Alignment.TopStart)
