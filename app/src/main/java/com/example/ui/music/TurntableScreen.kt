@@ -97,6 +97,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -799,13 +800,13 @@ fun TurntableScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(7.dp)
                             ) {
-                                VintageVinylTurntable(
+                                LayeredTurntable(
+                                    title = playerState.title,
                                     isPlaying = playerState.isPlaying,
                                     albumArtBitmap = playerState.albumArtBitmap,
                                     hapticsEnabled = settings.hapticsEnabled,
                                     onTogglePlay = { musicEngine.togglePlayPause() },
-                                    modifier = Modifier.weight(0.64f).zIndex(2f),
-                                    frameless = true
+                                    modifier = Modifier.fillMaxWidth()
                                 )
                                 Column(
                                     modifier = Modifier
@@ -899,7 +900,7 @@ fun TurntableScreen(
                         }
                     }
 
-                    // Overlapping torn-edge lyric papers with a rose backing sheet and brass bookmark.
+                    // Real layered cotton-paper lyric stack with tap-to-expand interaction.
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -910,44 +911,18 @@ fun TurntableScreen(
                                 lyricsExpanded = !lyricsExpanded
                             }
                     ) {
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(start = 7.dp, end = 2.dp, top = 8.dp, bottom = 5.dp)
-                                .height(if (lyricsExpanded) 280.dp else 218.dp)
-                                .graphicsLayer { rotationZ = 1.5f }
-                                .clip(TornPaperShape(roughness = 2.2f))
-                                .background(Color(0xFFE8D4D3))
-                        )
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(start = 3.dp, end = 7.dp, top = 4.dp, bottom = 8.dp)
-                                .height(if (lyricsExpanded) 280.dp else 218.dp)
-                                .graphicsLayer { rotationZ = -2.0f }
-                                .clip(TornPaperShape(roughness = 2.0f))
-                                .background(Color(0xFFDECBB8))
-                                .border(1.dp, Color(0xFFCBBBA4), TornPaperShape(roughness = 2.0f))
-                        )
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 2.dp)
-                                .height(if (lyricsExpanded) 280.dp else 218.dp)
-                                .offset(x = 3.dp, y = 3.dp)
-                                .clip(TornPaperShape(roughness = 2.2f))
-                                .background(Color(0xFF6B5140).copy(alpha = 0.15f))
+                        Image(
+                            painter = painterResource(com.example.R.drawable.lyrics_card_stack),
+                            contentDescription = "Layered hand-torn lyric paper",
+                            contentScale = ContentScale.FillBounds,
+                            modifier = Modifier.fillMaxWidth().height(if (lyricsExpanded) 280.dp else 218.dp)
                         )
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 2.dp)
+                                .padding(horizontal = 28.dp, vertical = 2.dp)
                                 .height(if (lyricsExpanded) 280.dp else 218.dp)
-                                .clip(TornPaperShape(roughness = 2.2f))
-                                .background(if (colors.isDark) Color(0xFF352E2A) else Color(0xFFFAF6F0))
-                                .paperFiberGrain(alpha = 0.035f, seed = 241)
-                                .border(1.dp, Color(0xFFD2C1A9), TornPaperShape(roughness = 2.2f))
-                                .padding(horizontal = 18.dp, vertical = 13.dp),
+                                .padding(horizontal = 4.dp, vertical = 13.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
@@ -956,7 +931,7 @@ fun TurntableScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("Lyrics", style = typo.cardCover.copy(fontSize = 23.sp, fontStyle = FontStyle.Italic), color = colors.inkPrimary)
+                                Text("Lyrics", style = typo.cardCover.copy(fontSize = 24.sp, fontStyle = FontStyle.Italic), color = if (colors.isDark) Color(0xFFEFE8DE) else Color(0xFF2E2825))
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
                                     color = if (colors.isDark) Color(0xFF352E2A) else Color(0xFFFAF6F0),
@@ -999,7 +974,7 @@ fun TurntableScreen(
                                                 modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
                                                 contentAlignment = Alignment.Center
                                             ) {
-                                                WatercolorLyricStroke(Modifier.matchParentSize())
+                                                Image(painter = painterResource(com.example.R.drawable.lyric_brushstroke), contentDescription = null, contentScale = ContentScale.FillBounds, modifier = Modifier.matchParentSize().padding(horizontal = 10.dp, vertical = 1.dp))
                                                 Row(
                                                     modifier = Modifier.fillMaxWidth(),
                                                     verticalAlignment = Alignment.CenterVertically,
@@ -1009,8 +984,8 @@ fun TurntableScreen(
                                                     Text(
                                                         line.text,
                                                         modifier = Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 3.dp).zIndex(1f),
-                                                        style = typo.cardCover.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
-                                                        color = Color(0xFF2B2522),
+                                                        style = typo.cardCover.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold),
+                                                        color = if (colors.isDark) Color(0xFFEFE8DE) else Color(0xFF26201D),
                                                         textAlign = TextAlign.Center,
                                                         maxLines = 2,
                                                         overflow = TextOverflow.Ellipsis
@@ -1020,7 +995,7 @@ fun TurntableScreen(
                                             }
                                         } else if (line != null && line.text.isNotBlank()) {
                                             Box(Modifier.fillMaxWidth().height(if (lyricsExpanded) 27.dp else 25.dp), contentAlignment = Alignment.Center) {
-                                                Text(line.text, modifier = Modifier.fillMaxWidth(0.94f), style = typo.cardCover.copy(fontSize = 14.sp), color = colors.inkMuted.copy(alpha = 0.82f), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Text(line.text, modifier = Modifier.fillMaxWidth(0.94f), style = typo.cardCover.copy(fontSize = 15.5.sp), color = if (colors.isDark) Color(0xFFC8BDB1) else Color(0xFF84786F), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             }
                                         }
                                     }
