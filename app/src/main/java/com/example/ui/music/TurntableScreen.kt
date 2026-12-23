@@ -788,6 +788,8 @@ fun TurntableScreen(
                         isPlaying = playerState.isPlaying,
                         albumArtBitmap = playerState.albumArtBitmap,
                         hapticsEnabled = settings.hapticsEnabled,
+                        positionMs = playerState.positionMs,
+                        durationMs = playerState.durationMs,
                         onTogglePlay = { musicEngine.togglePlayPause() },
                         modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp)
                     )
