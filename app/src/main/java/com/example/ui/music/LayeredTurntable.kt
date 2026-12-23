@@ -17,6 +17,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +57,19 @@ internal fun LayeredTurntable(
 ) {
     val reducedMotion = LocalReducedMotion.current
     val label = remember(albumArtBitmap) { albumArtBitmap?.asImageBitmap() }
+    var spinAngle by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(isPlaying, reducedMotion) {
+        if (reducedMotion || !isPlaying) return@LaunchedEffect
+        var previousFrame = 0L
+        while (true) {
+            val frame = withFrameNanos { it }
+            if (previousFrame != 0L) {
+                val delta = ((frame - previousFrame) / 1_000_000_000f).coerceIn(0f, 0.05f)
+                spinAngle = (spinAngle + 96f * delta) % 360f
+            }
+            previousFrame = frame
+        }
+    }
     val armRotation by animateFloatAsState(
         targetValue = if (isPlaying) 0f else -23f,
         animationSpec = if (reducedMotion) tween(120) else spring(dampingRatio = 0.78f, stiffness = 150f),
@@ -76,12 +94,12 @@ internal fun LayeredTurntable(
         Box(
             modifier = Modifier
                 .offset(
-                    x = plinthWidth * (PLATTER_CENTER_X - 0.5f) + discDiameter / 2f,
-                    y = plinthHeight * (PLATTER_CENTER_Y - 0.5f) + discDiameter / 2f
+                    x = plinthWidth * PLATTER_CENTER_X - discDiameter / 2f,
+                    y = plinthHeight * PLATTER_CENTER_Y - discDiameter / 2f
                 )
                 .size(discDiameter)
                 .align(Alignment.TopStart)
-                .graphicsLayer { rotationZ = 0f }
+                .graphicsLayer { rotationZ = spinAngle }
                 .zIndex(1f),
             contentAlignment = Alignment.Center
         ) {
