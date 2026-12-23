@@ -780,15 +780,124 @@ fun TurntableScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
 
-                    // Layered photographic console: the real transparent PNG assets own the geometry.
-                    LayeredTurntable(
-                        title = playerState.title,
-                        isPlaying = playerState.isPlaying,
-                        albumArtBitmap = playerState.albumArtBitmap,
-                        hapticsEnabled = settings.hapticsEnabled,
-                        onTogglePlay = { musicEngine.togglePlayPause() },
-                        modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp)
-                    )
+                    // Wide vintage console: spinning record at left, taped sleeve and metadata at right.
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (colors.isDark) Color(0xFF352E2A) else Color(0xFFF7F2EA),
+                        border = BorderStroke(1.2.dp, if (colors.isDark) colors.hairline else Color(0xFFC9BBA5)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 560.dp)
+                            .aspectRatio(1.56f)
+                            .paperElevationShadow(7.dp, shape = RoundedCornerShape(16.dp))
+                            .paperFiberGrain()
+                            .stitchedBorder(insetDp = 10.dp, cornerRadiusDp = 12.dp)
+                    ) {
+                        Box(Modifier.fillMaxSize().padding(14.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                VintageVinylTurntable(
+                                    isPlaying = playerState.isPlaying,
+                                    albumArtBitmap = playerState.albumArtBitmap,
+                                    hapticsEnabled = settings.hapticsEnabled,
+                                    onTogglePlay = { musicEngine.togglePlayPause() },
+                                    modifier = Modifier.weight(0.64f).zIndex(2f),
+                                    frameless = true
+                                )
+                                Column(
+                                    modifier = Modifier
+                                        .weight(0.32f)
+                                        .fillMaxSize()
+                                        .padding(start = 1.dp, end = 14.dp, top = 3.dp, bottom = 3.dp)
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(if (colors.isDark) Color(0xFF352E2A) else Color(0xFFFAF6F0))
+                                        .paperElevationShadow(3.dp, shape = RoundedCornerShape(6.dp))
+                                        .border(0.7.dp, Color(0xFFE6D8C7), RoundedCornerShape(6.dp))
+                                        .padding(horizontal = 5.dp, vertical = 4.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(42.dp)
+                                            .height(10.dp)
+                                            .offset(y = (-8).dp)
+                                            .graphicsLayer { rotationZ = -3f }
+                                            .background(Color(0xFFE5CFC9).copy(alpha = 0.72f))
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .widthIn(max = 98.dp)
+                                            .aspectRatio(1f)
+                                            .clip(RoundedCornerShape(1.dp))
+                                            .border(1.dp, colors.hairline)
+                                    ) {
+                                        playerState.albumArtBitmap?.let { art ->
+                                            Image(
+                                                bitmap = art.asImageBitmap(),
+                                                contentDescription = "Album artwork",
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                        } ?: Box(Modifier.fillMaxSize().background(Color(0xFFE6D4C8)), contentAlignment = Alignment.Center) {
+                                            Text("✿", color = Color(0xFFFAF6F0))
+                                        }
+                                    }
+                                    Text(
+                                        playerState.title.ifBlank { "A quiet record" },
+                                        style = typo.cardCover.copy(fontSize = 13.sp),
+                                        color = colors.inkPrimary,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        playerState.artist.ifBlank { "Paperfold listening room" },
+                                        style = typo.bodyWarm.copy(fontSize = 10.sp, fontStyle = FontStyle.Italic),
+                                        color = colors.inkSecondary,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .border(0.8.dp, colors.antiqueBrass.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
+                                            .background(colors.cardstockPrimary)
+                                            .padding(horizontal = 7.dp, vertical = 3.dp)
+                                    ) {
+                                        Text(
+                                            if (playerState.source == MusicSource.SPOTIFY) "● SPOTIFY" else "● LOCAL",
+                                            style = typo.stampMono.copy(fontSize = 7.5.sp, letterSpacing = 0.7.sp),
+                                            color = colors.inkSecondary,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+                            listOf(
+                                Alignment.TopStart, Alignment.TopEnd,
+                                Alignment.BottomStart, Alignment.BottomEnd
+                            ).forEach { corner ->
+                                Box(
+                                    Modifier.align(corner).padding(5.dp).size(9.dp)
+                                        .clip(CircleShape)
+                                        .background(Brush.radialGradient(listOf(colors.brassHighlight, colors.antiqueBrass, colors.brassShadow)))
+                                        .border(0.5.dp, colors.brassShadow, CircleShape)
+                                )
+                            }
+                            PressedFlowerSprig(
+                                modifier = Modifier
+                                    .align(Alignment.BottomStart)
+                                    .padding(start = 8.dp, bottom = 8.dp)
+                                    .size(width = 48.dp, height = 92.dp)
+                            )
+                        }
+                    }
 
                     // Overlapping torn-edge lyric papers with a rose backing sheet and brass bookmark.
                     Box(
