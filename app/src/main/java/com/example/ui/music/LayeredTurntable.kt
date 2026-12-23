@@ -53,6 +53,8 @@ internal fun LayeredTurntable(
     isPlaying: Boolean,
     albumArtBitmap: Bitmap?,
     hapticsEnabled: Boolean,
+    positionMs: Long,
+    durationMs: Long,
     onTogglePlay: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -72,7 +74,7 @@ internal fun LayeredTurntable(
         }
     }
     val armRotation by animateFloatAsState(
-        targetValue = if (isPlaying) 0f else -23f,
+        targetValue = if (isPlaying) (positionMs.toFloat() / durationMs.coerceAtLeast(1L)).coerceIn(0f, 1f) * 12f else -23f,
         animationSpec = if (reducedMotion) tween(120) else spring(dampingRatio = 0.78f, stiffness = 150f),
         label = "layered_tonearm_swing"
     )
@@ -157,7 +159,6 @@ internal fun LayeredTurntable(
                 .graphicsLayer {
                     transformOrigin = TransformOrigin(0.79f, 0.16f)
                     rotationZ = armRotation
-                    shadowElevation = 3.dp.toPx()
                 }
                 .zIndex(3f)
                 .clickable(onClick = onTogglePlay)
