@@ -908,6 +908,21 @@ fun TurntableScreen(
                                 )
                             }
                             Spacer(Modifier.weight(1f, fill = false))
+                            Canvas(Modifier.fillMaxWidth().height(1.dp)) {
+                                var x = 0f
+                                val dash = 4.dp.toPx()
+                                val gap = 3.dp.toPx()
+                                while (x < size.width) {
+                                    drawLine(
+                                        Color(0xFFDCCFC0),
+                                        androidx.compose.ui.geometry.Offset(x, size.height / 2f),
+                                        androidx.compose.ui.geometry.Offset((x + dash).coerceAtMost(size.width), size.height / 2f),
+                                        strokeWidth = 0.8.dp.toPx()
+                                    )
+                                    x += dash + gap
+                                }
+                            }
+
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.End,
