@@ -529,7 +529,7 @@ fun TurntableScreen(
                             .weight(1f)
                     )
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
 
                     // Layer 3: Active Sleeve Caption & Clean Horizontal Actions (no outer heavy box)
                     Column(
@@ -779,7 +779,7 @@ fun TurntableScreen(
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
 
                     // Full-width layered deck; album artwork lives in the spinning record label.
@@ -807,7 +807,7 @@ fun TurntableScreen(
                             painter = painterResource(com.example.R.drawable.lyrics_card_stack),
                             contentDescription = "Layered hand-torn lyric paper",
                             contentScale = ContentScale.FillBounds,
-                            modifier = Modifier.fillMaxWidth().height(if (lyricsExpanded) 280.dp else 218.dp)
+                            modifier = Modifier.fillMaxWidth().height(if (lyricsExpanded) 238.dp else 180.dp)
                         )
                         Column(
                             modifier = Modifier
