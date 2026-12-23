@@ -47,17 +47,17 @@ internal fun nixieTitleChunks(rawTitle: String): List<String> {
     if (clusters.isEmpty()) return emptyList()
     if (clusters.size <= 4) return clusters
     if (clusters.size <= 8) {
-        // Four balanced groups; odd extras are distributed from the left.
-        val result = mutableListOf<String>()
-        var cursor = 0
-        repeat(4) { index ->
-            val remaining = clusters.size - cursor
-            val groupsLeft = 4 - index
-            val take = (remaining + groupsLeft - 1) / groupsLeft
-            result += clusters.subList(cursor, (cursor + take).coerceAtMost(clusters.size)).joinToString("")
-            cursor += take
+        val groupSizes = when (clusters.size) {
+            5 -> listOf(1, 1, 1, 2)
+            6 -> listOf(1, 2, 2, 1)
+            7 -> listOf(1, 2, 2, 2)
+            8 -> listOf(2, 2, 2, 2)
+            else -> listOf(1, 1, 1, 1)
         }
-        return result
+        var cursor = 0
+        return groupSizes.map { count ->
+            clusters.drop(cursor).take(count).joinToString("").also { cursor += count }
+        }
     }
     return (0 until 4).map { index ->
         val startIndex = index * 2
