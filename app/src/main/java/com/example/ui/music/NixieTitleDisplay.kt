@@ -80,7 +80,7 @@ internal fun NixieTitleTube(text: String, isPlaying: Boolean, modifier: Modifier
     )
     val glow = if (isPlaying) {
         if (reducedMotion) 1f else flicker
-    } else 0.28f
+    } else 0.50f
 
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Image(
@@ -91,7 +91,7 @@ internal fun NixieTitleTube(text: String, isPlaying: Boolean, modifier: Modifier
         Canvas(Modifier.fillMaxSize()) {
             drawOval(
                 brush = Brush.radialGradient(
-                    listOf(Color(0xFFFF7A18).copy(alpha = 0.34f * glow), Color.Transparent)
+                    listOf(Color(0xFFFF5E00).copy(alpha = 0.72f * glow), Color(0xFFFF9E2C).copy(alpha = 0.30f * glow), Color.Transparent)
                 ),
                 topLeft = androidx.compose.ui.geometry.Offset(size.width * 0.12f, size.height * 0.24f),
                 size = androidx.compose.ui.geometry.Size(size.width * 0.76f, size.height * 0.55f)
@@ -99,7 +99,7 @@ internal fun NixieTitleTube(text: String, isPlaying: Boolean, modifier: Modifier
         }
         Text(
             text = text,
-            color = Color(0xFFFFE8B0).copy(alpha = glow),
+            color = Color(0xFFFFF3CE).copy(alpha = glow),
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.Bold,
             fontSize = 18.sp,
@@ -108,7 +108,7 @@ internal fun NixieTitleTube(text: String, isPlaying: Boolean, modifier: Modifier
             maxLines = 1,
             softWrap = false,
             style = androidx.compose.ui.text.TextStyle(
-                shadow = Shadow(Color(0xFFFF6A00).copy(alpha = 0.95f * glow), blurRadius = 15f)
+                shadow = Shadow(Color(0xFFFF6A00).copy(alpha = 0.95f * glow), blurRadius = 26f)
             )
         )
     }
