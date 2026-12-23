@@ -40,12 +40,12 @@ import com.example.R
 import com.example.ui.motion.LocalReducedMotion
 
 // Normalized placement constants are relative to the plinth artwork bounds.
-internal const val PLATTER_CENTER_X = 0.365f
-internal const val PLATTER_CENTER_Y = 0.595f
-internal const val PLATTER_DIAMETER_RATIO = 0.625f
-internal const val TONEARM_PIVOT_X = 0.835f
-internal const val TONEARM_PIVOT_Y = 0.385f
-internal const val NIXIE_RAIL_Y = 0.025f
+internal const val PLATTER_CENTER_X = 0.50f
+internal const val PLATTER_CENTER_Y = 0.58f
+internal const val PLATTER_DIAMETER_RATIO = 0.46f
+internal const val TONEARM_PIVOT_X = 0.855f
+internal const val TONEARM_PIVOT_Y = 0.255f
+internal const val NIXIE_RAIL_Y = 0.255f
 
 @Composable
 internal fun LayeredTurntable(
@@ -78,7 +78,7 @@ internal fun LayeredTurntable(
     )
 
     // The artwork is 3:2. Extra vertical room above it is reserved for the glass tubes.
-    BoxWithConstraints(modifier = modifier.fillMaxWidth().aspectRatio(1.18f)) {
+    BoxWithConstraints(modifier = modifier.fillMaxWidth().aspectRatio(1.08f)) {
         val plinthWidth = maxWidth
         val plinthHeight = plinthWidth * (2f / 3f)
         val discDiameter = plinthWidth * PLATTER_DIAMETER_RATIO
@@ -138,9 +138,9 @@ internal fun LayeredTurntable(
                     .align(Alignment.TopStart)
                     .offset(
                         x = plinthWidth * (0.255f + index * 0.125f),
-                        y = plinthHeight * 0.005f
+                        y = (maxHeight - plinthHeight) + plinthHeight * NIXIE_RAIL_Y - plinthHeight * 0.34f
                     )
-                    .size(width = plinthWidth * 0.125f, height = plinthHeight * 0.43f)
+                    .size(width = plinthWidth * 0.125f, height = plinthHeight * 0.34f)
                     .zIndex(2f)
             )
         }
@@ -152,7 +152,7 @@ internal fun LayeredTurntable(
             contentScale = ContentScale.FillBounds,
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .offset(x = plinthWidth * 0.60f, y = plinthHeight * 0.34f)
+                .offset(x = plinthWidth * (TONEARM_PIVOT_X - 0.79f * 0.34f), y = (maxHeight - plinthHeight) + plinthHeight * (TONEARM_PIVOT_Y - 0.16f * 0.72f))
                 .size(width = plinthWidth * 0.34f, height = plinthHeight * 0.72f)
                 .graphicsLayer {
                     transformOrigin = TransformOrigin(0.79f, 0.16f)
