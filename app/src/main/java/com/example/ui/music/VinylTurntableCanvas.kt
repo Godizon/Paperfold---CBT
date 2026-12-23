@@ -692,3 +692,20 @@ fun MusicSeekRibbonSlider(
         }
     }
 }
+
+@Composable
+internal fun VinylDisc(
+    isPlaying: Boolean,
+    albumArtBitmap: Bitmap?,
+    size: Dp,
+    modifier: Modifier = Modifier
+) {
+    VintageVinylTurntable(
+        isPlaying = isPlaying,
+        albumArtBitmap = albumArtBitmap,
+        hapticsEnabled = false,
+        onTogglePlay = {},
+        modifier = modifier.size(size),
+        frameless = true
+    )
+}
